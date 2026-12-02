@@ -16,7 +16,7 @@ import { exampleAsset, cloneExample } from '../src/release.mjs';
 import { createBook, revise } from '../src/author.mjs';
 import { compile, locate } from '../src/timeline.mjs';
 import { audit } from '../src/audit.mjs';
-import { record } from '../src/seed.mjs';
+import { record, seedCredential } from '../src/seed.mjs';
 import { exportFilm, verify } from '../src/export.mjs';
 import { renderSession } from '../src/browser.mjs';
 
@@ -106,9 +106,7 @@ async function main() {
   if (cmd === 'doctor') {
     const checks = {
       node: process.version,
-      seedAudio: process.env.LISTENHUB_API_KEY
-        ? 'configured'
-        : 'optional credential missing'
+      seedAudio: (await seedCredential()).source
     };
     for (const bin of ['ffmpeg', 'ffprobe', 'tar'])
       try {

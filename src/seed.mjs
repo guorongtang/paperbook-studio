@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import os from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 import {
   atomic,
@@ -13,6 +14,25 @@ import {
 } from './io.mjs';
 const base = 'https://api.marswave.ai/openapi/v1/listenhub-voice',
   model = 'listenhub-voice-1.5';
+// Same environment precedence and OpenAPI config location used by the ListenHub CLI.
+export async function seedCredential(env = process.env, home = os.homedir()) {
+  if (env.LISTENHUB_API_KEY?.trim())
+    return { source: 'environment', key: env.LISTENHUB_API_KEY.trim() };
+  const file = path.join(
+    env.XDG_CONFIG_HOME || path.join(home, '.config'),
+    'listenhub',
+    'openapi.json'
+  );
+  try {
+    const config = await readJSON(file);
+    if (typeof config.apiKey === 'string' && config.apiKey.trim())
+      return { source: 'ListenHub OpenAPI config', key: config.apiKey.trim() };
+  } catch (e) {
+    if (e.code !== 'ENOENT')
+      throw Error('Cannot read the local ListenHub OpenAPI configuration');
+  }
+  return { source: 'missing' };
+}
 export async function record(dir, book, lang) {
   const pages = book.editions?.[lang];
   if (!pages) throw Error('No authored edition ' + lang);
@@ -38,10 +58,10 @@ export async function record(dir, book, lang) {
         result.push(cue.id);
         continue;
       }
-      const key = process.env.LISTENHUB_API_KEY;
+      const { key } = await seedCredential();
       if (!key)
         throw Error(
-          'Set LISTENHUB_API_KEY to generate new audio. Imported audio and examples work offline.'
+          'Configure ListenHub OpenAPI or set LISTENHUB_API_KEY to generate new audio. Imported audio and examples work offline.'
         );
       const request = async (endpoint, body) => {
         for (let tries = 0; tries < 6; tries++) {

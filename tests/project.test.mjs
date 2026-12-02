@@ -114,3 +114,16 @@ test(
     assert.ok(film.subtitles);
   }
 );
+
+test('desktop recording can use the saved ListenHub OpenAPI key without a shell variable', async (t) => {
+  const { seedCredential } = await import('../src/seed.mjs');
+  const home = await scratch(t);
+  await saveJSON(path.join(home, '.config', 'listenhub', 'openapi.json'), {
+    apiKey: 'test-config-key'
+  });
+  assert.equal((await seedCredential({}, home)).key, 'test-config-key');
+  assert.deepEqual(
+    await seedCredential({ LISTENHUB_API_KEY: 'test-override' }, home),
+    { source: 'environment', key: 'test-override' }
+  );
+});

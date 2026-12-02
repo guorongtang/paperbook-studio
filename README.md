@@ -32,7 +32,7 @@ node scripts/paperbook.mjs render --project my-book --lang zh --width 960 --out 
 node scripts/paperbook.mjs play --file first-cut.mp4
 ```
 
-用新故事时，从一页一段的文稿建立底稿，或把完整的角色、画稿、动作事件和分轨写入工程规格。Agent 可以调用当前环境的生图工具准备整姿画稿，也可以使用你提供的素材。新录音使用 ListenHub Seed Audio 1.5，读取环境变量 LISTENHUB_API_KEY。已录好的案例可以离线重渲。中文和英文各有表演时间线。
+用新故事时，从一页一段的文稿建立底稿，或把完整的角色、画稿、动作事件和分轨写入工程规格。Agent 可以调用当前环境的生图工具准备整姿画稿，也可以使用你提供的素材。新录音使用 ListenHub Seed Audio 1.5，优先读取环境变量 LISTENHUB_API_KEY，也支持 ListenHub CLI 已保存的 OpenAPI 配置（listenhub openapi config set-key）。已录好的案例可以离线重渲。中文和英文各有表演时间线。
 
 ```sh
 node scripts/paperbook.mjs new --story story.txt --out new-book --lang zh
