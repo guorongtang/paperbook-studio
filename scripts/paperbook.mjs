@@ -58,7 +58,7 @@ const help = {
     doctor: 'Check local rendering and audio prerequisites',
     setup: 'Install locked renderer dependencies in the skill directory',
     example:
-      'example patience|river-post --kind zh|en|preview [--open]; use --kind project --out new-directory for an editable copy',
+      'example patience --kind zh|en|preview [--open]; use --kind project --out new-directory for an editable copy',
     new: '--out new-project --story story.txt [--lang zh] OR --spec path/to/book.json',
     record: '--project book --lang zh',
     edition: '--project book --lang en --file edition-pages.json',

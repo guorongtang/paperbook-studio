@@ -13,8 +13,7 @@ import {
   freshDir
 } from './io.mjs';
 export async function exampleAsset(example, kind) {
-  if (!['patience', 'river-post'].includes(example))
-    throw Error('Unknown example: ' + example);
+  if (example !== 'patience') throw Error('Unknown example: ' + example);
   const index = await readJSON(
     path.join(root, 'examples', example, 'release.json')
   );

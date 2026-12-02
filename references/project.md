@@ -1,6 +1,6 @@
 # Project format v1
 
-A project directory contains book.json and its own relative art and audio files. Times are integer frames at **30 fps**. The exclusive end of a requested render is the first frame omitted. Use `inspect` for the actual runtime of a recorded edition. Use the [complete five-page example](../examples/river-post/book.json) as a starting point.
+A project directory contains book.json and its own relative art and audio files. Times are integer frames at **30 fps**. The exclusive end of a requested render is the first frame omitted. Use `inspect` for the actual runtime of a recorded edition. For a new data-driven project, `new --story story.txt --out my-book` creates an editable book.json.
 
 | Field | Meaning |
 | --- | --- |
