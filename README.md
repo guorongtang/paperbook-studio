@@ -12,7 +12,7 @@
 
 [中文正片 · 5 分钟](https://github.com/guorongtang/paperbook-studio/releases/download/v1.0.0/patience-zh.mp4) · [English feature · 5 minutes](https://github.com/guorongtang/paperbook-studio/releases/download/v1.0.0/patience-en.mp4) · [中文节选 · 25 秒](https://github.com/guorongtang/paperbook-studio/releases/download/v1.0.0/patience-preview.mp4) · [可编辑工程](https://github.com/guorongtang/paperbook-studio/releases/download/v1.0.0/patience-project.tar.gz)
 
-![Patience, Link — a paper glider crossing the pop-up castle](examples/patience/cover.jpg)
+<img src="examples/patience/glider-page-turn.gif" width="960" alt="林克和塞尔达在城堡里撑开滑翔伞。纸书翻页，桥从纸面立起，两人从桥前飞过。">
 
 ## 独立运行
 
