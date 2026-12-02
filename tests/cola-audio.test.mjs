@@ -265,6 +265,19 @@ test('native onboarding uses the requested speaker, direct recording remains ava
   assert.deepEqual(book.editions.zh[0].cues[0].colaAudio.voice_ids, [
     'selected-voice'
   ]);
+  const prompt = book.editions.zh[0].cues[0].colaAudio;
+  assert.ok(
+    prompt.text.includes('[0.2s:' + prompt.duration_hint.toFixed(1) + 's]')
+  );
+  assert.ok(prompt.text.includes('"慢一点。"'));
+  await fs.writeFile(story, '铃声响了。'.repeat(340));
+  await assert.rejects(
+    createBook(path.join(dir, 'long'), { story, audio: 'cola' }),
+    {
+      code: 'AUDIO_SPEC',
+      location: 'p1.colaAudio.text'
+    }
+  );
   const guide = await compile(out, 'zh', { page: 'p1', frames: 120 });
   assert.equal(guide.frames, 120);
   assert.deepEqual(guide.pages[0].cues, []);

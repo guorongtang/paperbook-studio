@@ -17,10 +17,74 @@ const cast = {
   zh: 'doubao-official-ICL_uranus_zh_female_wenrounvshen_tob',
   en: 'middlewoman-3731593b'
 };
+function performedNarration(id, line, lang, voice) {
+  const chinese = /^zh(?:-|$)/i.test(lang);
+  const compact = /^(?:zh|ja|yue)(?:-|$)/i.test(lang);
+  const characters = Array.from(line).filter((c) =>
+    /[\p{L}\p{N}]/u.test(c)
+  ).length;
+  const seconds = Math.max(
+    2,
+    Math.ceil(
+      (compact ? characters / 3 : line.trim().split(/\s+/).length / 2) + 0.6
+    )
+  );
+  const end = seconds.toFixed(1) + 's';
+  const bed = '[0.0s:' + end + ']';
+  const performance = '[0.2s:' + end + ']';
+  const voiceDirection = voice
+    ? '沿用所选音色，近讲。'
+    : '成年女讲述者，中音，嗓音微带气息，近讲。';
+  const text = chinese
+    ? [
+        seconds + ' 秒，普通话，纸书舞台上的故事独白。' + voiceDirection,
+        bed + ' 单独人声轨，无音乐、环境声和拟音。',
+        performance +
+          ' 讲述者像在给身旁的人揭晓意外，句尾收轻，只说引号里的台词：' +
+          JSON.stringify(line)
+      ].join('\n')
+    : [
+        seconds +
+          ' seconds, language ' +
+          lang +
+          ', a close-miked storyteller performing a paper theatre scene.',
+        voice
+          ? 'Use the selected voice.'
+          : 'Adult female storyteller, middle register, lightly breathy.',
+        bed + ' Isolated voice. No music, ambience or effects.',
+        performance +
+          ' Confide the surprise to someone nearby, easing off at the end. Speak only the quoted line: ' +
+          JSON.stringify(line)
+      ].join('\n');
+  if (seconds > 360 || text.length > 1400) {
+    throw Object.assign(
+      Error('Split this story paragraph into shorter pages for Seed Audio 1.5'),
+      {
+        code: 'AUDIO_SPEC',
+        location: id + '.colaAudio.text'
+      }
+    );
+  }
+  return {
+    mode: 'create',
+    text,
+    duration_hint: seconds,
+    ...(voice ? { voice_ids: [voice] } : {})
+  };
+}
 export function narration(id, text, lang, opts = {}) {
   const native = opts.audio === 'cola';
   const voice = opts.voice ?? (native ? undefined : cast[lang]);
-  if (!voice && !native)
+  const cue = {
+    id,
+    kind: 'voice',
+    text,
+    file: 'audio/' + lang + '-' + id + '.wav',
+    frame: 8
+  };
+  if (native)
+    return { ...cue, colaAudio: performedNarration(id, text, lang, voice) };
+  if (!voice)
     throw Error(
       'Supply a speaker for this language in the project specification'
     );
@@ -41,29 +105,13 @@ export function narration(id, text, lang, opts = {}) {
       )
     )
   );
-  const recording = native
-    ? {
-        colaAudio: {
-          mode: 'create',
-          text: direction + text,
-          duration_hint: duration,
-          ...(voice ? { voice_ids: [voice] } : {})
-        }
-      }
-    : {
-        seed: {
-          text: direction + text,
-          voices: [{ type: 'speaker', id: voice }],
-          durationHint: duration
-        }
-      };
   return {
-    id,
-    kind: 'voice',
-    text,
-    file: 'audio/' + lang + '-' + id + '.wav',
-    frame: 8,
-    ...recording
+    ...cue,
+    seed: {
+      text: direction + text,
+      voices: [{ type: 'speaker', id: voice }],
+      durationHint: duration
+    }
   };
 }
 export async function createBook(out, opts) {
