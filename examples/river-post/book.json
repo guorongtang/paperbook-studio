@@ -1,0 +1,694 @@
+{
+  "version": 1,
+  "kind": "book",
+  "fps": 30,
+  "title": "写给等我的 · The Last Letter",
+  "pages": [
+    {
+      "id": "boat",
+      "title": {
+        "zh": "晨班",
+        "en": "The morning round"
+      },
+      "palette": "lagoon",
+      "camera": "wide",
+      "layers": [
+        {
+          "id": "ferry",
+          "file": "assets/ferry.png",
+          "x": 2.45,
+          "z": -0.8,
+          "height": 1.75,
+          "toX": 1.95
+        },
+        {
+          "id": "otter",
+          "file": "assets/otter.png",
+          "x": -2.15,
+          "toX": -0.9,
+          "z": 0.55,
+          "height": 2.5
+        }
+      ],
+      "events": {
+        "paper": 30
+      },
+      "actions": [
+        {
+          "layer": "otter",
+          "event": "paper",
+          "motion": "dip"
+        }
+      ]
+    },
+    {
+      "id": "roofs",
+      "title": {
+        "zh": "蓝屋顶",
+        "en": "The blue roof"
+      },
+      "palette": "orchard",
+      "camera": "wide",
+      "layers": [
+        {
+          "id": "shops",
+          "file": "assets/shops.png",
+          "x": 1.35,
+          "z": -0.82,
+          "height": 2.95
+        },
+        {
+          "id": "otter",
+          "file": "assets/otter.png",
+          "x": -2.15,
+          "toX": -0.9,
+          "z": 0.55,
+          "height": 2.5
+        }
+      ],
+      "events": {
+        "water": 30
+      },
+      "actions": [
+        {
+          "layer": "otter",
+          "event": "water",
+          "motion": "dip"
+        }
+      ]
+    },
+    {
+      "id": "stamp",
+      "title": {
+        "zh": "退件",
+        "en": "Return to sender"
+      },
+      "palette": "dusk",
+      "camera": "wide",
+      "layers": [
+        {
+          "id": "post-office",
+          "file": "assets/office.png",
+          "x": 2.25,
+          "z": -1.0,
+          "height": 2.6
+        },
+        {
+          "id": "heron",
+          "file": "assets/heron.png",
+          "x": 1.5,
+          "z": 0.05,
+          "height": 2.7
+        },
+        {
+          "id": "otter",
+          "file": "assets/offer.png",
+          "x": -2.15,
+          "toX": -0.9,
+          "z": 0.55,
+          "height": 2.5
+        },
+        {
+          "id": "stamp",
+          "file": "assets/stamp.png",
+          "x": 0.42,
+          "z": 0.95,
+          "height": 1.08,
+          "drop": 0.36
+        }
+      ],
+      "events": {
+        "stamp": 95
+      },
+      "actions": [
+        {
+          "layer": "stamp",
+          "event": "stamp",
+          "motion": "dip"
+        }
+      ]
+    },
+    {
+      "id": "letter",
+      "title": {
+        "zh": "收件人",
+        "en": "The addressee"
+      },
+      "palette": "ivory",
+      "camera": "close",
+      "layers": [
+        {
+          "id": "letter",
+          "file": "assets/envelope-0.svg",
+          "mouths": [
+            "assets/envelope-0.svg",
+            "assets/envelope-1.svg",
+            "assets/envelope-2.svg"
+          ],
+          "x": 0.1,
+          "z": 0.6,
+          "height": 2.55
+        }
+      ],
+      "events": {
+        "rustle": 30
+      },
+      "actions": [
+        {
+          "layer": "letter",
+          "event": "rustle",
+          "motion": "dip"
+        }
+      ]
+    },
+    {
+      "id": "home",
+      "title": {
+        "zh": "下班铃",
+        "en": "The last bell"
+      },
+      "palette": "dusk",
+      "camera": "wide",
+      "layers": [
+        {
+          "id": "post-office",
+          "file": "assets/office.png",
+          "x": 2.25,
+          "z": -1.0,
+          "height": 2.6
+        },
+        {
+          "id": "otter",
+          "file": "assets/offer.png",
+          "x": -2.15,
+          "toX": -0.9,
+          "z": 0.55,
+          "height": 2.5
+        },
+        {
+          "id": "bellprop",
+          "file": "assets/bellprop.png",
+          "x": 2.65,
+          "z": 0.45,
+          "height": 1.28
+        }
+      ],
+      "events": {
+        "bell": 30
+      },
+      "actions": [
+        {
+          "layer": "bellprop",
+          "event": "bell",
+          "motion": "dip"
+        }
+      ]
+    }
+  ],
+  "editions": {
+    "zh": [
+      {
+        "page": "boat",
+        "minFrames": 240,
+        "cues": [
+          {
+            "id": "boat-speech",
+            "kind": "voice",
+            "text": "清晨第一班船刚靠岸，水獭邮差就发现，今天最后一封信，地址只写了四个字：给等我的。",
+            "file": "audio/zh-boat.wav",
+            "frame": 8,
+            "seed": {
+              "text": "温暖自然的普通话童话旁白，只读以下文字，准确清晰，轻快，无背景音乐或音效：清晨第一班船刚靠岸，水獭邮差就发现，今天最后一封信，地址只写了四个字：给等我的。",
+              "voices": [
+                {
+                  "type": "speaker",
+                  "id": "doubao-official-ICL_uranus_zh_female_wenrounvshen_tob"
+                }
+              ],
+              "durationHint": 12
+            },
+            "alignment": "audio/zh-boat.words.json"
+          },
+          {
+            "id": "boat-fx",
+            "kind": "foley",
+            "event": "paper",
+            "file": "assets/paper.wav",
+            "gain": 0.48
+          },
+          {
+            "id": "boat-score",
+            "kind": "music",
+            "frame": 0,
+            "file": "assets/music.wav",
+            "gain": 0.18
+          },
+          {
+            "id": "boat-turn",
+            "kind": "foley",
+            "relative": "turn",
+            "file": "assets/paper.wav",
+            "gain": 0.26
+          }
+        ]
+      },
+      {
+        "page": "roofs",
+        "minFrames": 240,
+        "cues": [
+          {
+            "id": "roofs-speech",
+            "kind": "voice",
+            "text": "他顺着河挨家打听。蓝屋顶的鱼店在等冰，红屋顶的裁缝在等雨。谁也没说在等一封信。",
+            "file": "audio/zh-roofs.wav",
+            "frame": 8,
+            "seed": {
+              "text": "温暖自然的普通话童话旁白，只读以下文字，准确清晰，轻快，无背景音乐或音效：他顺着河挨家打听。蓝屋顶的鱼店在等冰，红屋顶的裁缝在等雨。谁也没说在等一封信。",
+              "voices": [
+                {
+                  "type": "speaker",
+                  "id": "doubao-official-ICL_uranus_zh_female_wenrounvshen_tob"
+                }
+              ],
+              "durationHint": 12
+            },
+            "alignment": "audio/zh-roofs.words.json"
+          },
+          {
+            "id": "roofs-fx",
+            "kind": "foley",
+            "event": "water",
+            "file": "assets/water.wav",
+            "gain": 0.48
+          },
+          {
+            "id": "roofs-score",
+            "kind": "music",
+            "frame": 0,
+            "file": "assets/music.wav",
+            "gain": 0.18
+          },
+          {
+            "id": "roofs-turn",
+            "kind": "foley",
+            "relative": "turn",
+            "file": "assets/paper.wav",
+            "gain": 0.26
+          }
+        ]
+      },
+      {
+        "page": "stamp",
+        "minFrames": 240,
+        "cues": [
+          {
+            "id": "stamp-speech",
+            "kind": "voice",
+            "text": "到了老码头，苍鹭把印章一放。咔哒！信封突然打了个嗝，露出背面一行小字。",
+            "file": "audio/zh-stamp.wav",
+            "frame": 8,
+            "seed": {
+              "text": "温暖自然的普通话童话旁白，只读以下文字，准确清晰，轻快，无背景音乐或音效：到了老码头，苍鹭把印章一放。咔哒！信封突然打了个嗝，露出背面一行小字。",
+              "voices": [
+                {
+                  "type": "speaker",
+                  "id": "doubao-official-ICL_uranus_zh_female_wenrounvshen_tob"
+                }
+              ],
+              "durationHint": 12
+            },
+            "alignment": "audio/zh-stamp.words.json"
+          },
+          {
+            "id": "stamp-fx",
+            "kind": "foley",
+            "event": "stamp",
+            "file": "assets/stamp.wav",
+            "gain": 0.48
+          },
+          {
+            "id": "stamp-score",
+            "kind": "music",
+            "frame": 0,
+            "file": "assets/music.wav",
+            "gain": 0.18
+          },
+          {
+            "id": "stamp-turn",
+            "kind": "foley",
+            "relative": "turn",
+            "file": "assets/paper.wav",
+            "gain": 0.26
+          }
+        ],
+        "anchors": {
+          "stamp": {
+            "cue": "stamp-speech",
+            "index": 11,
+            "edge": "start"
+          }
+        }
+      },
+      {
+        "page": "letter",
+        "minFrames": 240,
+        "cues": [
+          {
+            "id": "letter-speech",
+            "kind": "dialogue",
+            "text": "邮差先生，你每次都把别人的信送到。今天，可以把我送给你自己吗？",
+            "file": "audio/zh-letter.wav",
+            "frame": 8,
+            "seed": {
+              "text": "温暖自然的普通话童话旁白，只读以下文字，准确清晰，轻快，无背景音乐或音效：邮差先生，你每次都把别人的信送到。今天，可以把我送给你自己吗？",
+              "voices": [
+                {
+                  "type": "speaker",
+                  "id": "doubao-official-zh_female_gaolengyujie_uranus_bigtts"
+                }
+              ],
+              "durationHint": 12
+            },
+            "actor": "letter",
+            "alignment": "audio/zh-letter.words.json"
+          },
+          {
+            "id": "letter-fx",
+            "kind": "foley",
+            "event": "rustle",
+            "file": "assets/rustle.wav",
+            "gain": 0.48
+          },
+          {
+            "id": "letter-score",
+            "kind": "music",
+            "frame": 0,
+            "file": "assets/music.wav",
+            "gain": 0.18
+          },
+          {
+            "id": "letter-turn",
+            "kind": "foley",
+            "relative": "turn",
+            "file": "assets/paper.wav",
+            "gain": 0.26
+          }
+        ]
+      },
+      {
+        "page": "home",
+        "minFrames": 240,
+        "cues": [
+          {
+            "id": "home-speech",
+            "kind": "voice",
+            "text": "水獭把信塞进胸前的口袋。岸上响起下班铃。他这才想起来，原来等自己回家的，也算一个收件人。",
+            "file": "audio/zh-home.wav",
+            "frame": 8,
+            "seed": {
+              "text": "温暖自然的普通话童话旁白，只读以下文字，准确清晰，轻快，无背景音乐或音效：水獭把信塞进胸前的口袋。岸上响起下班铃。他这才想起来，原来等自己回家的，也算一个收件人。",
+              "voices": [
+                {
+                  "type": "speaker",
+                  "id": "doubao-official-ICL_uranus_zh_female_wenrounvshen_tob"
+                }
+              ],
+              "durationHint": 12
+            },
+            "alignment": "audio/zh-home.words.json"
+          },
+          {
+            "id": "home-fx",
+            "kind": "foley",
+            "event": "bell",
+            "file": "assets/bell.wav",
+            "gain": 0.48
+          },
+          {
+            "id": "home-score",
+            "kind": "music",
+            "frame": 0,
+            "file": "assets/music.wav",
+            "gain": 0.18
+          },
+          {
+            "id": "home-turn",
+            "kind": "foley",
+            "relative": "turn",
+            "file": "assets/paper.wav",
+            "gain": 0.26
+          }
+        ],
+        "anchors": {
+          "bell": {
+            "cue": "home-speech",
+            "index": 15,
+            "edge": "start"
+          }
+        }
+      }
+    ],
+    "en": [
+      {
+        "page": "boat",
+        "minFrames": 240,
+        "cues": [
+          {
+            "id": "boat-speech",
+            "kind": "voice",
+            "text": "The first boat had barely docked when Otter found the last letter. Its whole address was four little words. To whoever is waiting.",
+            "file": "audio/en-boat.wav",
+            "frame": 8,
+            "seed": {
+              "text": "Warm close-miked storybook narrator, brisk and clear. Read just these words, no music or effects: The first boat had barely docked when Otter found the last letter. Its whole address was four little words. To whoever is waiting.",
+              "voices": [
+                {
+                  "type": "speaker",
+                  "id": "middlewoman-3731593b"
+                }
+              ],
+              "durationHint": 12
+            },
+            "alignment": "audio/en-boat.words.json"
+          },
+          {
+            "id": "boat-fx",
+            "kind": "foley",
+            "event": "paper",
+            "file": "assets/paper.wav",
+            "gain": 0.48
+          },
+          {
+            "id": "boat-score",
+            "kind": "music",
+            "frame": 0,
+            "file": "assets/music.wav",
+            "gain": 0.18
+          },
+          {
+            "id": "boat-turn",
+            "kind": "foley",
+            "relative": "turn",
+            "file": "assets/paper.wav",
+            "gain": 0.26
+          }
+        ]
+      },
+      {
+        "page": "roofs",
+        "minFrames": 240,
+        "cues": [
+          {
+            "id": "roofs-speech",
+            "kind": "voice",
+            "text": "He asked all along the river. The fishmonger was waiting for ice. The tailor was waiting for rain. Nobody mentioned a letter.",
+            "file": "audio/en-roofs.wav",
+            "frame": 8,
+            "seed": {
+              "text": "Warm close-miked storybook narrator, brisk and clear. Read just these words, no music or effects: He asked all along the river. The fishmonger was waiting for ice. The tailor was waiting for rain. Nobody mentioned a letter.",
+              "voices": [
+                {
+                  "type": "speaker",
+                  "id": "middlewoman-3731593b"
+                }
+              ],
+              "durationHint": 12
+            },
+            "alignment": "audio/en-roofs.words.json"
+          },
+          {
+            "id": "roofs-fx",
+            "kind": "foley",
+            "event": "water",
+            "file": "assets/water.wav",
+            "gain": 0.48
+          },
+          {
+            "id": "roofs-score",
+            "kind": "music",
+            "frame": 0,
+            "file": "assets/music.wav",
+            "gain": 0.18
+          },
+          {
+            "id": "roofs-turn",
+            "kind": "foley",
+            "relative": "turn",
+            "file": "assets/paper.wav",
+            "gain": 0.26
+          }
+        ]
+      },
+      {
+        "page": "stamp",
+        "minFrames": 240,
+        "cues": [
+          {
+            "id": "stamp-speech",
+            "kind": "voice",
+            "text": "At the old dock Heron pressed his stamp. Click! The envelope hiccupped, and a tiny line of writing appeared on its back.",
+            "file": "audio/en-stamp.wav",
+            "frame": 8,
+            "seed": {
+              "text": "Warm close-miked storybook narrator, brisk and clear. Read just these words, no music or effects: At the old dock Heron pressed his stamp. Click! The envelope hiccupped, and a tiny line of writing appeared on its back.",
+              "voices": [
+                {
+                  "type": "speaker",
+                  "id": "middlewoman-3731593b"
+                }
+              ],
+              "durationHint": 12
+            },
+            "alignment": "audio/en-stamp.words.json"
+          },
+          {
+            "id": "stamp-fx",
+            "kind": "foley",
+            "event": "stamp",
+            "file": "assets/stamp.wav",
+            "gain": 0.48
+          },
+          {
+            "id": "stamp-score",
+            "kind": "music",
+            "frame": 0,
+            "file": "assets/music.wav",
+            "gain": 0.18
+          },
+          {
+            "id": "stamp-turn",
+            "kind": "foley",
+            "relative": "turn",
+            "file": "assets/paper.wav",
+            "gain": 0.26
+          }
+        ],
+        "anchors": {
+          "stamp": {
+            "cue": "stamp-speech",
+            "index": 8,
+            "edge": "start"
+          }
+        }
+      },
+      {
+        "page": "letter",
+        "minFrames": 240,
+        "cues": [
+          {
+            "id": "letter-speech",
+            "kind": "dialogue",
+            "text": "Mister Postman, you always deliver everybody else’s letters. Just for today, would you please deliver me to yourself?",
+            "file": "audio/en-letter.wav",
+            "frame": 8,
+            "seed": {
+              "text": "Warm close-miked storybook narrator, brisk and clear. Read just these words, no music or effects: Mister Postman, you always deliver everybody else’s letters. Just for today, would you please deliver me to yourself?",
+              "voices": [
+                {
+                  "type": "speaker",
+                  "id": "travel-girl-english"
+                }
+              ],
+              "durationHint": 12
+            },
+            "actor": "letter",
+            "alignment": "audio/en-letter.words.json"
+          },
+          {
+            "id": "letter-fx",
+            "kind": "foley",
+            "event": "rustle",
+            "file": "assets/rustle.wav",
+            "gain": 0.48
+          },
+          {
+            "id": "letter-score",
+            "kind": "music",
+            "frame": 0,
+            "file": "assets/music.wav",
+            "gain": 0.18
+          },
+          {
+            "id": "letter-turn",
+            "kind": "foley",
+            "relative": "turn",
+            "file": "assets/paper.wav",
+            "gain": 0.26
+          }
+        ]
+      },
+      {
+        "page": "home",
+        "minFrames": 240,
+        "cues": [
+          {
+            "id": "home-speech",
+            "kind": "voice",
+            "text": "Otter tucked the letter into his pocket. The last bell rang across the water. Someone waiting for himself to come home counted as an addressee, too.",
+            "file": "audio/en-home.wav",
+            "frame": 8,
+            "seed": {
+              "text": "Warm close-miked storybook narrator, brisk and clear. Read just these words, no music or effects: Otter tucked the letter into his pocket. The last bell rang across the water. Someone waiting for himself to come home counted as an addressee, too.",
+              "voices": [
+                {
+                  "type": "speaker",
+                  "id": "middlewoman-3731593b"
+                }
+              ],
+              "durationHint": 12
+            },
+            "alignment": "audio/en-home.words.json"
+          },
+          {
+            "id": "home-fx",
+            "kind": "foley",
+            "event": "bell",
+            "file": "assets/bell.wav",
+            "gain": 0.48
+          },
+          {
+            "id": "home-score",
+            "kind": "music",
+            "frame": 0,
+            "file": "assets/music.wav",
+            "gain": 0.18
+          },
+          {
+            "id": "home-turn",
+            "kind": "foley",
+            "relative": "turn",
+            "file": "assets/paper.wav",
+            "gain": 0.26
+          }
+        ],
+        "anchors": {
+          "bell": {
+            "cue": "home-speech",
+            "index": 9,
+            "edge": "start"
+          }
+        }
+      }
+    ]
+  }
+}

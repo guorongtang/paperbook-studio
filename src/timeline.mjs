@@ -1,0 +1,283 @@
+import path from 'node:path';
+import { inside, readJSON, exists, run, saveJSON, fileHash } from './io.mjs';
+
+export const FPS = 30,
+  rate = 48000,
+  samples = 1600;
+const speech = new Set(['voice', 'dialogue']);
+function frames(n, label) {
+  if (!Number.isSafeInteger(n) || n < 0)
+    throw Error('Invalid frame for ' + label);
+  return n;
+}
+function unique(items, label) {
+  const ids = items.map((v) => v.id);
+  if (
+    ids.some((id) => typeof id !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(id)) ||
+    new Set(ids).size !== ids.length
+  )
+    throw Error('Expected unique IDs for ' + label);
+}
+async function waveform(dir, file) {
+  const hash = await fileHash(file),
+    cached = path.join(dir, '.paperbook', 'analysis', hash + '.json');
+  if (await exists(cached)) return readJSON(cached);
+  const pcm = await run('ffmpeg', [
+    '-v',
+    'error',
+    '-i',
+    file,
+    '-vn',
+    '-ac',
+    '1',
+    '-ar',
+    '48000',
+    '-f',
+    's16le',
+    '-'
+  ]);
+  const values = [];
+  for (let i = 0; i < pcm.length; i += samples * 2) {
+    let energy = 0,
+      count = 0;
+    for (let j = i; j + 1 < Math.min(i + samples * 2, pcm.length); j += 8) {
+      energy += (pcm.readInt16LE(j) / 32768) ** 2;
+      count++;
+    }
+    values.push(Math.sqrt(energy / Math.max(1, count)));
+  }
+  const cutoff = Math.max(0.001, Math.max(...values.slice(0, 30000)) * 0.035);
+  let first = values.findIndex((v) => v > cutoff),
+    last = values.findLastIndex((v) => v > cutoff);
+  if (first < 0) throw Error('Silent recording: ' + file);
+  const sorted = values.filter((v) => v > cutoff).sort((a, b) => a - b),
+    mid = sorted[Math.floor(sorted.length * 0.57)];
+  const result = {
+    first,
+    last,
+    total: values.length,
+    mouth: values.map((v) => (v < cutoff ? 0 : v < mid ? 1 : 2))
+  };
+  await saveJSON(cached, result);
+  return result;
+}
+export function layerFiles(layer) {
+  return [
+    ...new Set(
+      [
+        layer.file,
+        ...(layer.mouths || []),
+        ...(layer.poses || []).map((p) => p.file)
+      ].filter(Boolean)
+    )
+  ];
+}
+export async function compile(dir, lang) {
+  const b = await readJSON(path.join(dir, 'book.json'));
+  if (b.version !== 1 || b.fps !== 30)
+    throw Error('Expected book format v1 at 30 fps');
+  if (b.kind === 'patience') {
+    if (!b.languages.includes(lang)) throw Error('Unknown language: ' + lang);
+    return {
+      kind: b.kind,
+      lang,
+      frames: b.frames,
+      trace: await readJSON(path.join(dir, 'trace', lang + '.json'))
+    };
+  }
+  if (b.kind !== 'book' || !Array.isArray(b.pages) || !b.pages.length)
+    throw Error('Book must have pages');
+  unique(b.pages, 'pages');
+  const edition = b.editions?.[lang];
+  if (!Array.isArray(edition) || edition.length !== b.pages.length)
+    throw Error('Incomplete edition: ' + lang);
+  let start = 0;
+  const pages = [];
+  for (const [i, src] of b.pages.entries()) {
+    const score = edition[i];
+    if (score.page !== src.id)
+      throw Error('Edition page order differs at ' + src.id);
+    const layers = src.layers || [];
+    unique(layers, 'layers');
+    for (const l of layers) {
+      if (!Number.isFinite(l.height) || l.height <= 0)
+        throw Error('Invalid layer height: ' + l.id);
+      for (const f of layerFiles(l))
+        if (!(await exists(inside(dir, f)))) throw Error('Missing art: ' + f);
+      if (!l.file) throw Error('Missing layer file: ' + l.id);
+    }
+    const events = { ...src.events, ...score.events };
+    for (const [k, v] of Object.entries(events)) frames(v, k);
+    for (const action of src.actions || [])
+      if (
+        !layers.some((l) => l.id === action.layer) ||
+        !Object.hasOwn(events, action.event)
+      )
+        throw Error('Unbound action on ' + src.id);
+    const anchored = score.anchors || {};
+    const cues = [];
+    unique(score.cues || [], 'cues');
+    let voiceEnd = 0,
+      body = Math.max(40, frames(score.minFrames ?? 60, src.id));
+    for (const cue of [...(score.cues || [])].sort(
+      (a, b) => Number(!speech.has(a.kind)) - Number(!speech.has(b.kind))
+    )) {
+      if (
+        !['voice', 'dialogue', 'foley', 'music', 'ambience'].includes(cue.kind)
+      )
+        throw Error('Unknown track kind ' + cue.kind);
+      const file = inside(dir, cue.file);
+      if (!(await exists(file)))
+        throw Error(
+          'Missing audio ' + cue.file + ' (record or import the edition first)'
+        );
+      const info = await waveform(dir, file);
+      let at =
+        cue.event !== undefined
+          ? events[cue.event]
+          : (cue.frame ?? (speech.has(cue.kind) ? voiceEnd + 5 : 0));
+      frames(at, cue.id);
+      if (
+        cue.kind === 'dialogue' &&
+        !layers.some((l) => l.id === cue.actor && l.mouths?.length >= 2)
+      )
+        throw Error(
+          'Dialogue needs a matching actor with mouth cels: ' + cue.id
+        );
+      const trim = frames(
+        cue.trimFrames ??
+          (speech.has(cue.kind) || cue.kind === 'foley' ? info.first : 0),
+        cue.id
+      );
+      if (trim > info.last) throw Error('Audio trim beyond take ' + cue.id);
+      const length = info.last - trim + 1,
+        gain = cue.gain ?? 1;
+      if (!Number.isFinite(gain) || gain < 0 || gain > 8)
+        throw Error('Invalid cue gain ' + cue.id);
+      const out = { ...cue, at, trim, length, gain };
+      delete out.seed;
+      if (speech.has(cue.kind)) {
+        if (at < voiceEnd) throw Error('Overlapping voices: ' + cue.id);
+        voiceEnd = at + length;
+        out.mouth = info.mouth.slice(trim, trim + length);
+        if (cue.alignment) {
+          const aligned = await readJSON(inside(dir, cue.alignment)),
+            words = aligned.words;
+          if (
+            !Array.isArray(words) ||
+            !words.length ||
+            words.some(
+              (w) =>
+                !Number.isFinite(w.start) ||
+                w.end < w.start ||
+                !Number.isFinite(w.end)
+            )
+          )
+            throw Error('Invalid word alignment: ' + cue.id);
+          for (const [event, anchor] of Object.entries(anchored)) {
+            if (anchor.cue !== cue.id) continue;
+            const word = words[anchor.index];
+            if (!word) throw Error('Word anchor outside ' + cue.id);
+            events[event] = frames(
+              Math.max(
+                0,
+                at -
+                  trim +
+                  Math.round(
+                    30 * (anchor.edge === 'end' ? word.end : word.start)
+                  ) +
+                  (anchor.offset || 0)
+              ),
+              event
+            );
+          }
+          if (cue.kind === 'dialogue') {
+            for (let i = 0; i < length; i++) {
+              const sec = (i + trim + 0.5) / 30,
+                w = words.find(
+                  (w) => sec >= w.start - 0.025 && sec <= w.end + 0.025
+                );
+              if (!w || (/^[bmp]/i.test(w.word.trim()) && sec - w.start < 0.06))
+                out.mouth[i] = 0;
+            }
+          }
+        }
+        if (cue.lipFrames) {
+          if (
+            !cue.lipFrames.every((x) => Number.isInteger(x) && x >= 0) ||
+            cue.lipFrames.length !== length
+          )
+            throw Error('Invalid lipFrames: ' + cue.id);
+          out.mouth = cue.lipFrames;
+        }
+      }
+      if (
+        cue.relative !== 'turn' &&
+        cue.kind !== 'music' &&
+        cue.kind !== 'ambience'
+      )
+        body = Math.max(body, at + length + 5);
+      cues.push(out);
+    }
+    for (const v of Object.values(events)) body = Math.max(body, v + 6);
+    const turn = frames(score.turnFrames ?? 30, 'turn');
+    if (turn < 12)
+      throw Error('Allow at least 12 frames for a physical page turn');
+    for (const cue of cues)
+      if (cue.relative === 'turn') cue.at = body + Math.floor(turn * 0.47);
+    const page = {
+      ...src,
+      layers,
+      events,
+      title:
+        typeof src.title === 'string'
+          ? src.title
+          : (src.title?.[lang] ?? src.id),
+      cues,
+      start,
+      body,
+      turn,
+      frames: body + turn
+    };
+    pages.push(page);
+    start += page.frames;
+  }
+  return { kind: 'book', title: b.title, lang, frames: start, pages };
+}
+export function locate(timeline, frame) {
+  if (!Number.isInteger(frame) || frame < 0 || frame >= timeline.frames)
+    throw Error('Time outside edition');
+  if (timeline.kind === 'patience') {
+    const st = timeline.trace[frame],
+      family = (n) => n.replace(/\d+$/, '');
+    const names = new Set(st.actors.map((a) => family(a.name)));
+    const spans = [];
+    for (let f = 0; f < timeline.trace.length; f++) {
+      if (!timeline.trace[f].actors.some((a) => names.has(family(a.name))))
+        continue;
+      if (spans.at(-1)?.end === f) spans.at(-1).end++;
+      else spans.push({ start: f, end: f + 1 });
+    }
+    return {
+      frame,
+      shot: st.shot,
+      page: st.chapter,
+      actors: st.actors.map((a) => 'patience/art/' + a.name + '.webp'),
+      mouth: st.lip,
+      relatedFrames: spans
+    };
+  }
+  const p = timeline.pages.find((p) => frame < p.start + p.frames),
+    local = frame - p.start;
+  return {
+    frame,
+    page: p.id,
+    local,
+    turning: local >= p.body,
+    art: p.layers.map((l) => ({ id: l.id, files: layerFiles(l) })),
+    active: p.cues
+      .filter((c) => local >= c.at && local < c.at + c.length)
+      .map((c) => c.id),
+    events: p.events
+  };
+}

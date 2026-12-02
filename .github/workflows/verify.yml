@@ -1,0 +1,20 @@
+name: Render smoke test
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: choco install ffmpeg -y --no-progress
+      - run: npm ci --ignore-scripts
+      - run: node scripts/paperbook.mjs doctor
+      - run: npm test
+        env:
+          PAPERBOOK_RENDER_TEST: '1'

@@ -1,0 +1,25 @@
+{
+  "tag": "v1.0.0",
+  "assets": {
+    "zh": {
+      "name": "patience-zh.mp4",
+      "bytes": 495663664,
+      "sha256": "168e7c84a5a9037ac41c879d1411b877f5c90ee522e3b0602483a46ada7a4bd6"
+    },
+    "en": {
+      "name": "patience-en.mp4",
+      "bytes": 495528505,
+      "sha256": "4bb08273f8fb4d17b367cf07ed60ac58ee63a33333e52e574e272a6e61746d9d"
+    },
+    "preview": {
+      "name": "patience-preview.mp4",
+      "bytes": 23269102,
+      "sha256": "755c094f90bfd10049773462a819a0c81a154bd834be120e0f77e4aadde3258b"
+    },
+    "project": {
+      "name": "patience-project.tar.gz",
+      "bytes": 177253493,
+      "sha256": "a938521f8d8c89d5097511043f9b0eee17be2ed6287d5db3d99542c9df11463b"
+    }
+  }
+}

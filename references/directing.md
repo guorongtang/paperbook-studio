@@ -1,0 +1,11 @@
+# Directing and reviewing a paper film
+
+**Build a book that the camera can explore.** Place the cast and buildings on page-mounted hinges. Use a wide master at the change of location and close shots for reactions. Show the spine, cut edges, soft shadows and thickness. Leave enough room behind a folded cutout. Put the tallest layers behind foreground actors. Preview the whole fold, including the start and end, from the delivery camera.
+
+**Draw the performance.** Establish the reference sheets, then draw a complete pose for each consequential action. A hand holding a rope travels as one illustration. A pair carried under a glider can be one card containing both figures. A new pose needs a new drawing. Register every mouth variant to the same canvas and anchor. Compare eyes and fingers against an independent reference before instancing them. Compare every region outside the mouth across cels.
+
+**Direct the recording.** One close-miked role per dialogue take. Request pure Foley and instrumental takes separately. Trim slate speech from a generated effects take before importing it. `record` targets ListenHub Seed Audio 1.5 and checks its response. An effects cue with an event trims file-leading silence and places the measured onset on that event frame. Set trimFrames explicitly for a hand-edited transient. Measure voice starts and endings using the real recording. Narration yields to roles and the accents the audience should hear. Use word timing or hand-directed lipFrames where clear articulation matters.
+
+**Review what the audience receives.** Run audit on the timeline and verify --deep on the exported MP4. Listen to the mix with and without picture, check each speaking character at normal playback, and step through grips, landings and the entire page sweep. A 12-frame contact sheet samples the range, so request a 12-frame interval to see each frame. Visual reference comparison is still needed for anatomy and for clipping between arbitrary artwork. A copied drawing may carry the same error across every frame and pose.
+
+In the five-minute case, inspect 02:43 for Link's face and Zelda's neighboring mouth. At 04:44 the seat contact and the heel accent land seven frames apart. These are authored regression points for this film.
