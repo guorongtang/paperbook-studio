@@ -1,9 +1,12 @@
 import path from 'node:path';
+import { audioNext, readyNativeFiles } from './cola-audio.mjs';
 import { inside, readJSON, exists, run, saveJSON, fileHash } from './io.mjs';
 
 export const FPS = 30,
   rate = 48000,
-  samples = 1600;
+  samples = rate / FPS;
+export const sampleAt = (frame, fps = FPS, sampleRate = rate) =>
+  Math.round((frame * sampleRate) / fps);
 const speech = new Set(['voice', 'dialogue']);
 function frames(n, label) {
   if (!Number.isSafeInteger(n) || n < 0)
@@ -72,11 +75,24 @@ export function layerFiles(layer) {
     )
   ];
 }
-export async function compile(dir, lang) {
+export function pageFiles(page) {
+  return [
+    ...new Set(
+      [
+        page.set?.floor,
+        page.set?.studio,
+        page.set?.backdrop,
+        ...(page.layers ?? []).flatMap(layerFiles)
+      ].filter(Boolean)
+    )
+  ];
+}
+export async function compile(dir, lang, guide) {
   const b = await readJSON(path.join(dir, 'book.json'));
   if (b.version !== 1 || b.fps !== 30)
     throw Error('Expected book format v1 at 30 fps');
   if (b.kind === 'patience') {
+    if (guide) throw Error('Picture guides use an editable book page');
     if (!b.languages.includes(lang)) throw Error('Unknown language: ' + lang);
     return {
       kind: b.kind,
@@ -87,13 +103,28 @@ export async function compile(dir, lang) {
   }
   if (b.kind !== 'book' || !Array.isArray(b.pages) || !b.pages.length)
     throw Error('Book must have pages');
+  if (
+    !guide &&
+    b.editions?.[lang]?.some((p) => p.cues?.some((c) => c.colaAudio))
+  )
+    await audioNext(dir, b, lang, true);
   unique(b.pages, 'pages');
   const edition = b.editions?.[lang];
   if (!Array.isArray(edition) || edition.length !== b.pages.length)
     throw Error('Incomplete edition: ' + lang);
+  if (
+    guide &&
+    (!b.pages.some((p) => p.id === guide.page) ||
+      !Number.isInteger(guide.frames) ||
+      guide.frames < 120 ||
+      guide.frames > 10800)
+  )
+    throw Error('Choose a page and a 4–360 second guide');
+  const ready = guide ? await readyNativeFiles(dir, b, lang) : null;
   let start = 0;
   const pages = [];
   for (const [i, src] of b.pages.entries()) {
+    if (guide && guide.page !== src.id) continue;
     const score = edition[i];
     if (score.page !== src.id)
       throw Error('Edition page order differs at ' + src.id);
@@ -106,8 +137,43 @@ export async function compile(dir, lang) {
         if (!(await exists(inside(dir, f)))) throw Error('Missing art: ' + f);
       if (!l.file) throw Error('Missing layer file: ' + l.id);
     }
+    for (const file of [
+      src.set?.floor,
+      src.set?.studio,
+      src.set?.backdrop
+    ].filter(Boolean))
+      if (!(await exists(inside(dir, file))))
+        throw Error('Missing scenery: ' + file);
     const events = { ...src.events, ...score.events };
     for (const [k, v] of Object.entries(events)) frames(v, k);
+    for (const arch of src.set?.arches ?? []) {
+      if (
+        ![arch.width, arch.height, arch.z].every(Number.isFinite) ||
+        arch.width <= 0.5 ||
+        arch.width > 10.7 ||
+        arch.height <= 0.3 ||
+        Math.abs(arch.z) > 3 ||
+        (arch.event && !Object.hasOwn(events, arch.event))
+      )
+        throw Error('Invalid arch on ' + src.id);
+    }
+    for (const layer of layers)
+      for (const key of [
+        layer.show,
+        layer.hide,
+        ...(layer.poses ?? []).map((p) => p.event)
+      ].filter(Boolean))
+        if (!Object.hasOwn(events, key))
+          throw Error('Unknown layer event: ' + key);
+    for (const shot of src.shots ?? []) {
+      if (
+        !Object.hasOwn(events, shot.event) ||
+        !layers.some((l) => l.id === shot.subject) ||
+        !(shot.span > 0) ||
+        !(shot.subjectWidth > 0)
+      )
+        throw Error('Invalid camera shot on ' + src.id);
+    }
     for (const action of src.actions || [])
       if (
         !layers.some((l) => l.id === action.layer) ||
@@ -127,6 +193,11 @@ export async function compile(dir, lang) {
       )
         throw Error('Unknown track kind ' + cue.kind);
       const file = inside(dir, cue.file);
+      if (
+        guide &&
+        (cue.colaAudio ? !ready.has(cue.file) : !(await exists(file)))
+      )
+        continue;
       if (!(await exists(file)))
         throw Error(
           'Missing audio ' + cue.file + ' (record or import the edition first)'
@@ -144,18 +215,34 @@ export async function compile(dir, lang) {
         throw Error(
           'Dialogue needs a matching actor with mouth cels: ' + cue.id
         );
+      const pictureSync =
+        cue.sync === 'picture' ||
+        (cue.sync === undefined &&
+          !cue.event &&
+          ['reference_video', 'dubbing', 'separate'].includes(
+            cue.colaAudio?.mode
+          ));
       const trim = frames(
         cue.trimFrames ??
-          (speech.has(cue.kind) || cue.kind === 'foley' ? info.first : 0),
+          (!pictureSync && (speech.has(cue.kind) || cue.kind === 'foley')
+            ? info.first
+            : 0),
         cue.id
       );
       if (trim > info.last) throw Error('Audio trim beyond take ' + cue.id);
-      const length = info.last - trim + 1,
+      if (
+        cue.maxFrames !== undefined &&
+        !(Number.isSafeInteger(cue.maxFrames) && cue.maxFrames > 0)
+      )
+        throw Error('Invalid take length for ' + cue.id);
+      const length = Math.min(info.last - trim + 1, cue.maxFrames ?? Infinity),
         gain = cue.gain ?? 1;
       if (!Number.isFinite(gain) || gain < 0 || gain > 8)
         throw Error('Invalid cue gain ' + cue.id);
       const out = { ...cue, at, trim, length, gain };
+      out.pictureSync = pictureSync;
       delete out.seed;
+      delete out.colaAudio;
       if (speech.has(cue.kind)) {
         if (at < voiceEnd) throw Error('Overlapping voices: ' + cue.id);
         voiceEnd = at + length;
@@ -212,6 +299,7 @@ export async function compile(dir, lang) {
         }
       }
       if (
+        !pictureSync &&
         cue.relative !== 'turn' &&
         cue.kind !== 'music' &&
         cue.kind !== 'ambience'
@@ -221,12 +309,44 @@ export async function compile(dir, lang) {
     }
     for (const v of Object.values(events)) body = Math.max(body, v + 6);
     const turn = frames(score.turnFrames ?? 30, 'turn');
+    for (const c of cues)
+      if (c.pictureSync && c.relative !== 'turn')
+        body = Math.max(body, c.at + c.length - turn);
+    const fixedFrames = guide?.frames ?? score.pictureGuide?.frames;
+    if (fixedFrames !== undefined) {
+      const fixedBody = frames(fixedFrames, src.id) - turn;
+      if (body > fixedBody)
+        throw Object.assign(
+          Error(
+            'Extend the picture guide to cover the performance on ' + src.id
+          ),
+          { code: 'PICTURE_TIMING_CHANGED', location: { page: src.id } }
+        );
+      body = fixedBody;
+      if (body < 16 || Object.values(events).some((f) => f >= body))
+        throw Error('Guide duration must include all page events and the turn');
+    }
+    if (
+      !guide &&
+      score.pictureGuide &&
+      (score.pictureGuide.turn !== turn ||
+        Object.entries(score.pictureGuide.events).some(
+          ([id, frame]) => events[id] !== frame
+        ))
+    )
+      throw Object.assign(
+        Error('Regenerate the picture guide after changing action timing'),
+        { code: 'PICTURE_TIMING_CHANGED', location: { page: src.id } }
+      );
     if (turn < 12)
       throw Error('Allow at least 12 frames for a physical page turn');
     for (const cue of cues)
       if (cue.relative === 'turn') cue.at = body + Math.floor(turn * 0.47);
     const page = {
       ...src,
+      ...(guide && b.pages[i + 1]?.set?.floor
+        ? { nextFloor: b.pages[i + 1].set.floor }
+        : {}),
       layers,
       events,
       title:
@@ -242,7 +362,14 @@ export async function compile(dir, lang) {
     pages.push(page);
     start += page.frames;
   }
-  return { kind: 'book', title: b.title, lang, frames: start, pages };
+  return {
+    kind: 'book',
+    title: b.title,
+    ratio: b.ratio,
+    lang,
+    frames: start,
+    pages
+  };
 }
 export function locate(timeline, frame) {
   if (!Number.isInteger(frame) || frame < 0 || frame >= timeline.frames)

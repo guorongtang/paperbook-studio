@@ -2,19 +2,34 @@ name: Render smoke test
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 jobs:
-  windows:
-    runs-on: windows-latest
-    timeout-minutes: 18
+  render:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: choco install ffmpeg -y --no-progress
+      - if: runner.os == 'Windows'
+        run: choco install ffmpeg -y --no-progress
+      - if: runner.os == 'macOS'
+        run: which ffmpeg || brew install ffmpeg
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg
       - run: npm ci --ignore-scripts
-      - run: node scripts/paperbook.mjs doctor
+      - run: npx --no-install playwright-core install chromium
+      - run: node scripts/paperbook.mjs doctor --deep --width 640
       - run: npm test
         env:
           PAPERBOOK_RENDER_TEST: '1'
+      - if: runner.os == 'Linux'
+        run: node scripts/paperbook.mjs doctor --deep --width 640 --ratio 4:5
+        env:
+          PAPERBOOK_FORCE_SOFTWARE: '1'

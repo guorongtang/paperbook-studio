@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import path from 'node:path';
+import os from 'node:os';
 import fs from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { parseArgs } from 'node:util';
@@ -10,17 +11,31 @@ import {
   exists,
   run,
   frameOf,
+  probe,
   locked
 } from '../src/io.mjs';
-import { exampleAsset, cloneExample } from '../src/release.mjs';
+import { exampleAsset, cloneExample, cloneSpread } from '../src/release.mjs';
 import { createBook, revise } from '../src/author.mjs';
 import { compile, locate } from '../src/timeline.mjs';
 import { audit } from '../src/audit.mjs';
 import { record, seedCredential } from '../src/seed.mjs';
 import { exportFilm, verify } from '../src/export.mjs';
+import { artNext, artImport } from '../src/art.mjs';
+import { audioNext, audioDispatch, audioResult } from '../src/cola-audio.mjs';
 import { renderSession } from '../src/browser.mjs';
 
 const keys = [
+  'audio',
+  'voice',
+  'ratio',
+  'layout',
+  'file-id',
+  'page',
+  'lufs',
+  'profile',
+  'seconds',
+  'job',
+  'task',
   'project',
   'out',
   'lang',
@@ -37,39 +52,36 @@ const keys = [
   'frames',
   'kind'
 ];
-const args = parseArgs({
-  allowPositionals: true,
-  options: Object.fromEntries([
-    ...keys.map((k) => [k, { type: 'string' }]),
-    ...['open', 'deep', 'help'].map((k) => [k, { type: 'boolean' }])
-  ])
-});
-const [cmd, name] = args.positionals,
-  o = args.values,
-  lang = o.lang ?? 'zh',
-  dir = path.resolve(o.project ?? '.');
-const need = (k) => {
-  if (!o[k]) throw Error('Supply --' + k);
-  return o[k];
-};
 const help = {
   tool: 'paperbook-studio',
   commands: {
-    doctor: 'Check local rendering and audio prerequisites',
+    doctor:
+      'Check local prerequisites. --deep encodes and decodes a short H.264 clip at the selected --width and --ratio',
     setup: 'Install locked renderer dependencies in the skill directory',
     example:
-      'example patience --kind zh|en|preview [--open]; use --kind project --out new-directory for an editable copy',
-    new: '--out new-project --story story.txt [--lang zh] OR --spec path/to/book.json',
+      'example patience --kind zh|en|preview|spread-wide|spread-portrait [--open]; use --kind project --out new-directory for an editable copy; --kind spread for the two-page generic book',
+    new: '--out new-project --story story.txt [--lang zh] [--layout staged] [--audio cola|direct] [--voice speaker-id] OR --spec path/to/book.json',
+    'art-next': '--project book — next staged artwork brief and image call',
+    'art-import':
+      '--project book --asset registered.png --with saved-image [--file-id cloudFileId]',
+    'audio-next':
+      '--project book [--lang zh] — next native gen_audio call or completed edition',
+    'audio-dispatch':
+      '--project book --job key after quote confirmation [--unsent | --requote]',
+    'audio-result':
+      '--project book --job key --file tool-result.txt OR --task task_id',
     record: '--project book --lang zh',
     edition: '--project book --lang en --file edition-pages.json',
     audit:
       '--project book --lang zh [--from seconds --to seconds] [--out report.json]',
     inspect: '--project book --lang zh [--at 02:43]',
+    guide:
+      '--project book --page id --seconds 4..360 --out guide.mp4 [--lock-timing] [--width 640] [--ratio 9:16]',
     still: '--project book --at 02:43 --out frame.png',
     revise:
       '--project book --asset relative/image.webp --with replacement.webp',
     render:
-      '--project book --lang zh [--from 02:42 --to 02:44] [--width 1920] [--out movie.mp4] [--deep]',
+      '--project book --lang zh [--from 02:42 --to 02:44] [--width 1920] [--ratio 16:9|9:16|4:5] [--profile web|master] [--lufs=-14.4] [--out movie.mp4] [--deep]',
     verify: '--file movie.mp4 [--frames 9000] [--deep]',
     review:
       '--file movie.mp4 --out contact-sheet.jpg [--from seconds --to seconds]',
@@ -94,6 +106,23 @@ async function open(file) {
   return { opened: file };
 }
 async function main() {
+  const args = parseArgs({
+    allowPositionals: true,
+    options: Object.fromEntries([
+      ...keys.map((k) => [k, { type: 'string' }]),
+      ...['open', 'deep', 'help', 'unsent', 'requote', 'lock-timing'].map(
+        (k) => [k, { type: 'boolean' }]
+      )
+    ])
+  });
+  const [cmd, name] = args.positionals;
+  const o = args.values;
+  const need = (k) => {
+    if (!o[k]) throw Error('Supply --' + k);
+    return o[k];
+  };
+  const lang = o.lang ?? 'zh',
+    dir = path.resolve(o.project ?? '.');
   if (!cmd || cmd === 'help' || o.help) return help;
   if (cmd === 'setup') {
     await run(
@@ -139,9 +168,65 @@ async function main() {
     } catch {
       checks.renderer = 'run setup';
     }
+    if (o.deep && checks.renderer === 'installed') {
+      const temp = await fs.mkdtemp(
+        path.join(os.tmpdir(), 'paperbook-doctor-')
+      );
+      let session;
+      try {
+        const width = Number(o.width ?? 1280);
+        const tl = {
+          kind: 'book',
+          lang: 'zh',
+          frames: 6,
+          pages: [
+            {
+              id: 'probe',
+              title: '',
+              start: 0,
+              events: {},
+              layers: [],
+              cues: [],
+              body: 5,
+              turn: 1,
+              frames: 6
+            }
+          ]
+        };
+        session = await renderSession(temp, tl, width, o.ratio);
+        const file = path.join(temp, 'probe.mp4'),
+          started = performance.now();
+        const encoder = await session.picture(0, 6, file);
+        await run('ffmpeg', [
+          '-v',
+          'error',
+          '-xerror',
+          '-i',
+          file,
+          '-f',
+          'null',
+          '-'
+        ]);
+        const track = (await probe(file)).streams[0];
+        if (Number(track.nb_frames) !== 6)
+          throw Error('Codec probe lost frames');
+        checks.encoder = {
+          path: encoder,
+          width: track.width,
+          height: track.height,
+          frames: 6,
+          elapsedMs: Math.round(performance.now() - started)
+        };
+      } finally {
+        await session?.close();
+        await fs.rm(temp, { recursive: true, force: true });
+      }
+    }
     return checks;
   }
   if (cmd === 'example') {
+    if (name === 'patience' && o.kind === 'spread')
+      return { project: await cloneSpread(need('out')) };
     if (o.kind === 'project')
       return { project: await cloneExample(name, need('out')) };
     const file = await exampleAsset(name, o.kind || lang);
@@ -188,6 +273,12 @@ async function main() {
   }
   if (
     ![
+      'art-next',
+      'art-import',
+      'audio-next',
+      'audio-dispatch',
+      'audio-result',
+      'guide',
       'edition',
       'audit',
       'record',
@@ -200,6 +291,72 @@ async function main() {
     throw Error('Unknown command ' + cmd);
   await fs.access(path.join(dir, 'book.json'));
   const work = async () => {
+    if (cmd.startsWith('art-')) {
+      const book = await readJSON(path.join(dir, 'book.json'));
+      return cmd === 'art-next'
+        ? artNext(dir, book)
+        : artImport(dir, book, need('asset'), need('with'), o['file-id']);
+    }
+    if (cmd.startsWith('audio-')) {
+      const book = await readJSON(path.join(dir, 'book.json'));
+      if (cmd === 'audio-next') return audioNext(dir, book, lang);
+      const job = need('job');
+      if (cmd === 'audio-dispatch')
+        return audioDispatch(dir, book, lang, job, o);
+      if (!o.task && !o.file)
+        throw Error('Supply a Cola --file result or --task ID');
+      return audioResult(
+        dir,
+        book,
+        lang,
+        job,
+        o.file && (await fs.readFile(o.file, 'utf8')),
+        o.task
+      );
+    }
+    if (cmd === 'guide') {
+      const frames = Math.round(Number(need('seconds')) * 30);
+      const timeline = await compile(dir, lang, { page: need('page'), frames });
+      const out = path.resolve(need('out'));
+      if (await exists(out)) throw Error('Output exists');
+      await fs.mkdir(path.dirname(out), { recursive: true });
+      const tmp = await fs.mkdtemp(path.join(path.dirname(out), '.guide-'));
+      try {
+        const session = await renderSession(
+          dir,
+          timeline,
+          Number(o.width || 640),
+          o.ratio
+        );
+        const work = path.join(tmp, 'guide.mp4');
+        try {
+          await session.picture(0, frames, work);
+        } finally {
+          await session.close();
+        }
+        await fs.rename(work, out);
+      } finally {
+        await fs.rm(tmp, { recursive: true, force: true });
+      }
+      if (o['lock-timing']) {
+        const bookFile = path.join(dir, 'book.json');
+        const book = await readJSON(bookFile);
+        const page = timeline.pages[0];
+        book.editions[lang].find((p) => p.page === page.id).pictureGuide = {
+          frames,
+          turn: page.turn,
+          events: page.events
+        };
+        await saveJSON(bookFile, book);
+      }
+      return {
+        file: out,
+        frames,
+        seconds: frames / 30,
+        events: timeline.pages[0].events,
+        audio: false
+      };
+    }
     if (cmd === 'audit')
       return audit(
         dir,
@@ -233,6 +390,9 @@ async function main() {
       return exportFilm(dir, lang, {
         first: o.from ? frameOf(o.from) : undefined,
         end: o.to ? frameOf(o.to) : undefined,
+        ratio: o.ratio,
+        profile: o.profile,
+        lufs: o.lufs === undefined ? undefined : Number(o.lufs),
         width: o.width ? Number(o.width) : undefined,
         out: o.out,
         deep: o.deep
@@ -257,7 +417,12 @@ async function main() {
     locate(timeline, frame);
     const out = path.resolve(need('out'));
     if (await exists(out)) throw Error('Output exists');
-    const session = await renderSession(dir, timeline, Number(o.width || 1280));
+    const session = await renderSession(
+      dir,
+      timeline,
+      Number(o.width || 1280),
+      o.ratio
+    );
     try {
       await session.still(frame, out);
     } finally {
@@ -270,6 +435,12 @@ async function main() {
 try {
   console.log(JSON.stringify(await main(), null, 2));
 } catch (e) {
-  console.error(JSON.stringify({ error: e.message }));
+  console.error(
+    JSON.stringify({
+      error: e.message,
+      code: e.code ?? 'PAPERBOOK_ERROR',
+      location: e.location
+    })
+  );
   process.exitCode = 1;
 }

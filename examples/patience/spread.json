@@ -1,0 +1,376 @@
+{
+  "version": 1,
+  "kind": "book",
+  "fps": 30,
+  "title": "国王说，要有耐心 · 从窗户走",
+  "pages": [
+    {
+      "id": "window",
+      "title": "从窗户走",
+      "palette": "dusk",
+      "set": {
+        "floor": "patience/art/floor_nave.webp",
+        "backdrop": "patience/art/nightnave.webp",
+        "backdropHeight": 3.1,
+        "label": false,
+        "studio": "patience/art/workshop.webp"
+      },
+      "events": {
+        "open": 0,
+        "look": 122,
+        "ask": 313,
+        "jump": 378,
+        "snap": 450
+      },
+      "layers": [
+        {
+          "id": "princess",
+          "file": "patience/art/talk_free0.webp",
+          "height": 2.15,
+          "x": 0.87,
+          "z": 0.54,
+          "mouths": [
+            "patience/art/talk_free0.webp",
+            "patience/art/talk_free1.webp",
+            "patience/art/talk_free2.webp",
+            "patience/art/talk_free3.webp"
+          ],
+          "hide": "jump"
+        },
+        {
+          "id": "link",
+          "file": "patience/art/entryposes2.webp",
+          "height": 1.98,
+          "x": -1.4,
+          "z": 0.63,
+          "hide": "jump"
+        },
+        {
+          "id": "pair",
+          "file": "patience/art/windowduo2.webp",
+          "height": 2.3,
+          "x": 0.12,
+          "z": 0.64,
+          "show": "jump",
+          "poses": [
+            {
+              "event": "snap",
+              "file": "patience/art/flightduet0.webp"
+            }
+          ]
+        }
+      ],
+      "shots": [
+        {
+          "event": "open",
+          "subject": "princess",
+          "span": 1.63,
+          "subjectWidth": 1.48,
+          "focusY": 0.74,
+          "x": 0.05
+        },
+        {
+          "event": "look",
+          "subject": "link",
+          "span": 3.7,
+          "subjectWidth": 4.5,
+          "x": 0.98
+        },
+        {
+          "event": "ask",
+          "subject": "princess",
+          "span": 1.63,
+          "subjectWidth": 1.48,
+          "focusY": 0.74,
+          "x": 0.05
+        },
+        {
+          "event": "jump",
+          "subject": "pair",
+          "span": 3.55,
+          "subjectWidth": 3.75
+        }
+      ]
+    },
+    {
+      "id": "bridge",
+      "title": "一把伞，两个人",
+      "palette": "lagoon",
+      "set": {
+        "floor": "patience/art/floor_castle.webp",
+        "backdrop": "patience/art/castleline.webp",
+        "backdropHeight": 2.65,
+        "label": false,
+        "arches": [
+          {
+            "width": 6.4,
+            "height": 2.45,
+            "z": -1.75
+          },
+          {
+            "width": 8.25,
+            "height": 2.78,
+            "z": -0.58,
+            "event": "passage"
+          }
+        ],
+        "studio": "patience/art/workshop.webp"
+      },
+      "events": {
+        "glide": 0,
+        "remark": 182,
+        "passage": 309,
+        "steer": 404,
+        "home": 478
+      },
+      "layers": [
+        {
+          "id": "glider",
+          "file": "patience/art/flightduet0.webp",
+          "height": 2.24,
+          "x": -0.67,
+          "z": 0.9,
+          "toX": 0.67,
+          "lift": 0.37,
+          "hide": "remark"
+        },
+        {
+          "id": "speakers",
+          "file": "patience/art/talk_fly0.webp",
+          "height": 2.12,
+          "x": -0.04,
+          "z": 1.1,
+          "lift": 0.48,
+          "mouths": [
+            "patience/art/talk_fly0.webp",
+            "patience/art/talk_fly1.webp",
+            "patience/art/talk_fly2.webp",
+            "patience/art/talk_fly3.webp"
+          ],
+          "show": "remark",
+          "hide": "passage"
+        },
+        {
+          "id": "pilot",
+          "file": "patience/art/talk_fly0.webp",
+          "height": 2.12,
+          "x": 0.13,
+          "z": 1.1,
+          "lift": 0.48,
+          "mouths": [
+            "patience/art/talk_fly0.webp",
+            "patience/art/talk_fly1.webp",
+            "patience/art/talk_fly2.webp",
+            "patience/art/talk_fly3.webp"
+          ],
+          "show": "steer",
+          "hide": "home"
+        },
+        {
+          "id": "crossing",
+          "file": "patience/art/flightduet1.webp",
+          "height": 2.24,
+          "x": 0.04,
+          "z": 0.9,
+          "lift": 0.37,
+          "show": "passage",
+          "hide": "steer"
+        },
+        {
+          "id": "departing",
+          "file": "patience/art/flightduet1.webp",
+          "height": 2.24,
+          "x": 0.6,
+          "z": 0.9,
+          "lift": 0.37,
+          "show": "home"
+        }
+      ],
+      "shots": [
+        {
+          "event": "glide",
+          "subject": "glider",
+          "span": 4.0,
+          "subjectWidth": 4.5
+        },
+        {
+          "event": "remark",
+          "subject": "speakers",
+          "span": 1.48,
+          "subjectWidth": 2.45,
+          "focusY": 0.58
+        },
+        {
+          "event": "passage",
+          "subject": "crossing",
+          "span": 3.45,
+          "subjectWidth": 4.05
+        },
+        {
+          "event": "steer",
+          "subject": "pilot",
+          "span": 1.48,
+          "subjectWidth": 2.45,
+          "focusY": 0.58
+        },
+        {
+          "event": "home",
+          "subject": "departing",
+          "span": 3.65,
+          "subjectWidth": 4.9
+        }
+      ],
+      "actions": [
+        {
+          "layer": "speakers",
+          "event": "remark"
+        }
+      ]
+    }
+  ],
+  "editions": {
+    "zh": [
+      {
+        "page": "window",
+        "minFrames": 517,
+        "turnFrames": 36,
+        "cues": [
+          {
+            "id": "freed",
+            "kind": "dialogue",
+            "file": "patience/audio/zh10.wav",
+            "text": "好了。我撑了一百年。今天怎么这么快？",
+            "actor": "princess",
+            "frame": 9,
+            "alignment": "alignment/zh10.json"
+          },
+          {
+            "id": "answer",
+            "kind": "voice",
+            "file": "recordings/narration/zh-answer.wav",
+            "text": "林克没解释。人都在这儿了，讲来路多耽误工夫。他只朝窗口瞧了一眼。",
+            "frame": 135
+          },
+          {
+            "id": "question",
+            "kind": "dialogue",
+            "file": "patience/audio/zh11.wav",
+            "text": "等等，咱们怎么回去？",
+            "actor": "princess",
+            "frame": 326,
+            "alignment": "alignment/zh11.json"
+          },
+          {
+            "id": "stairs",
+            "kind": "voice",
+            "file": "recordings/narration/zh-window.part0.wav",
+            "text": "楼梯？林克看中了窗户。",
+            "frame": 394
+          },
+          {
+            "id": "bar",
+            "kind": "voice",
+            "file": "recordings/narration/zh-window.part1.wav",
+            "text": "伞骨咯吱一响。",
+            "frame": 474
+          },
+          {
+            "id": "castleair",
+            "kind": "ambience",
+            "file": "patience/audio/castleair.wav",
+            "gain": 0.12
+          },
+          {
+            "id": "goldmusic",
+            "kind": "music",
+            "file": "patience/audio/goldmusic.wav",
+            "gain": 0.16
+          },
+          {
+            "id": "glideropen",
+            "kind": "foley",
+            "file": "patience/audio/glideropen.wav",
+            "gain": 0.58,
+            "event": "snap",
+            "maxFrames": 17
+          },
+          {
+            "id": "paperturn",
+            "kind": "foley",
+            "file": "patience/audio/paperturn.wav",
+            "gain": 0.45,
+            "relative": "turn",
+            "maxFrames": 22
+          }
+        ]
+      },
+      {
+        "page": "bridge",
+        "minFrames": 484,
+        "turnFrames": 30,
+        "cues": [
+          {
+            "id": "window",
+            "kind": "voice",
+            "file": "recordings/narration/zh-window.part2.wav",
+            "text": "出去的是两个人，伞却还是来时那一把。难怪它慢慢往塞尔达那边歪。",
+            "frame": 9
+          },
+          {
+            "id": "remark",
+            "kind": "dialogue",
+            "file": "patience/audio/zh12.wav",
+            "text": "哦。一把伞，两个人。难怪往我这边歪。",
+            "actor": "speakers",
+            "frame": 183,
+            "alignment": "alignment/zh12.json"
+          },
+          {
+            "id": "narrow",
+            "kind": "voice",
+            "file": "recordings/narration/zh-narrow.wav",
+            "text": "最后一道，只够两个人侧着过去。",
+            "frame": 306
+          },
+          {
+            "id": "room",
+            "kind": "dialogue",
+            "file": "patience/audio/zh13.wav",
+            "text": "你让出一点。我来掌方向。",
+            "actor": "pilot",
+            "frame": 407,
+            "alignment": "alignment/zh13.json"
+          },
+          {
+            "id": "skywind",
+            "kind": "ambience",
+            "file": "patience/audio/skywind.wav",
+            "gain": 0.13
+          },
+          {
+            "id": "flightmusic",
+            "kind": "music",
+            "file": "patience/audio/flightmusic.wav",
+            "gain": 0.18
+          },
+          {
+            "id": "rigcreak",
+            "kind": "foley",
+            "file": "patience/audio/rigcreak.wav",
+            "gain": 0.4,
+            "event": "remark",
+            "maxFrames": 22
+          },
+          {
+            "id": "foldarch",
+            "kind": "foley",
+            "file": "patience/audio/foldarch.wav",
+            "gain": 0.46,
+            "event": "passage",
+            "maxFrames": 22
+          }
+        ]
+      }
+    ]
+  }
+}

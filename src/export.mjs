@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { compile, layerFiles } from './timeline.mjs';
+import { compile, pageFiles, sampleAt } from './timeline.mjs';
 import {
   root,
   inside,
@@ -16,6 +16,48 @@ import {
 import { renderSession } from './browser.mjs';
 
 const ff = (args) => run('ffmpeg', ['-v', 'error', '-y', ...args]);
+async function loudness(inputs, duration, target) {
+  const filter =
+    'atrim=duration=' + duration + ',loudnorm=I=' + target + ':TP=-1.5:LRA=11';
+  const log = await run(
+    'ffmpeg',
+    [
+      '-nostdin',
+      '-hide_banner',
+      '-nostats',
+      ...inputs,
+      '-vn',
+      '-sn',
+      '-af',
+      filter + ':print_format=json',
+      '-f',
+      'null',
+      '-'
+    ],
+    { captureStderr: true }
+  );
+  const stats = JSON.parse(
+    log.toString().match(/\{\s*"input_i"[\s\S]*?\}/)?.[0] ?? 'null'
+  );
+  if (!stats) throw Error('FFmpeg did not return loudness measurements');
+  const measured = Number(stats.input_i),
+    peak = Number(stats.input_tp);
+  const normalize = Number.isFinite(measured)
+    ? filter +
+      ':measured_I=' +
+      stats.input_i +
+      ':measured_TP=' +
+      stats.input_tp +
+      ':measured_LRA=' +
+      stats.input_lra +
+      ':measured_thresh=' +
+      stats.input_thresh +
+      ':offset=' +
+      stats.target_offset +
+      ':linear=true'
+    : undefined;
+  return { measured, peak, normalize };
+}
 function stamp(frame) {
   const ms = Math.round((frame * 1000) / 30);
   return (
@@ -81,9 +123,9 @@ async function mixPage(dir, page, out) {
       'aresample=48000',
       'aformat=channel_layouts=stereo',
       'atrim=start_sample=' +
-        c.trim * 1600 +
+        sampleAt(c.trim) +
         ':end_sample=' +
-        (c.trim + len) * 1600,
+        sampleAt(c.trim + len),
       'asetpts=PTS-STARTPTS',
       'volume=' + c.gain
     ];
@@ -106,7 +148,7 @@ async function mixPage(dir, page, out) {
         chain.push("volume='if(gt(" + spans + ",0),0.52,1)':eval=frame");
       }
     }
-    chain.push('adelay=' + c.at * 1600 + 'S:all=1');
+    chain.push('adelay=' + sampleAt(c.at) + 'S:all=1');
     filters.push('[' + (i + 1) + ':a]' + chain.join(',') + '[a' + i + ']');
     labels.push('[a' + i + ']');
   }
@@ -115,7 +157,7 @@ async function mixPage(dir, page, out) {
       'amix=inputs=' +
       labels.length +
       ':duration=first:normalize=0,alimiter=limit=0.91:latency=true,atrim=end_sample=' +
-      page.frames * 1600 +
+      sampleAt(page.frames) +
       '[mix]'
   );
   await ff([
@@ -200,7 +242,8 @@ export async function exportFilm(dir, lang, opt = {}) {
   const t = await compile(dir, lang),
     first = opt.first ?? 0,
     end = opt.end ?? t.frames,
-    width = opt.width ?? 1920;
+    width = opt.width ?? 1920,
+    ratio = opt.ratio ?? t.ratio ?? '16:9';
   if (
     !(
       Number.isInteger(first) &&
@@ -211,8 +254,13 @@ export async function exportFilm(dir, lang, opt = {}) {
     )
   )
     throw Error('Requested range outside edition of ' + t.frames + ' frames');
-  if (![512, 640, 960, 1280, 1920].includes(width))
-    throw Error('Choose width 512, 640, 960, 1280 or 1920');
+  const lufs = opt.lufs ?? (t.kind === 'book' ? -14.4 : undefined);
+  if (lufs !== undefined && (!Number.isFinite(lufs) || lufs < -70 || lufs > -5))
+    throw Error('Choose an integrated loudness target from -70 to -5 LUFS');
+  if (opt.profile && !['web', 'master'].includes(opt.profile))
+    throw Error('Choose web or master');
+  if (![512, 640, 720, 960, 1080, 1280, 1920].includes(width))
+    throw Error('Choose width 512, 640, 720, 960, 1080, 1280 or 1920');
   const out = path.resolve(
     opt.out ?? path.join(dir, 'exports', lang + '-' + Date.now() + '.mp4')
   );
@@ -223,7 +271,7 @@ export async function exportFilm(dir, lang, opt = {}) {
   await fs.mkdir(store, { recursive: true });
   let session;
   const getSession = async () =>
-    (session ??= await renderSession(dir, t, width));
+    (session ??= await renderSession(dir, t, width, ratio));
   try {
     const segments = [],
       audio = [],
@@ -265,7 +313,11 @@ export async function exportFilm(dir, lang, opt = {}) {
       const frames = t.kind === 'patience' ? t.trace.slice(a, b) : [];
       const files =
         t.kind === 'book'
-          ? [...new Set(p.layers.flatMap(layerFiles))]
+          ? [
+              ...new Set(
+                [...pageFiles(p), t.pages[i + 1]?.set?.floor].filter(Boolean)
+              )
+            ]
           : frames.some((f) => f.phase)
             ? [...castFiles]
             : [
@@ -293,7 +345,19 @@ export async function exportFilm(dir, lang, opt = {}) {
             }
           : p;
       const key = digest(
-        JSON.stringify([base, code, lang, width, i, a, b, visual, files, art])
+        JSON.stringify([
+          base,
+          code,
+          lang,
+          width,
+          ratio,
+          i,
+          a,
+          b,
+          visual,
+          files,
+          art
+        ])
       );
       const clip = path.join(store, key + '.mp4');
       if (!(await exists(clip))) {
@@ -319,9 +383,9 @@ export async function exportFilm(dir, lang, opt = {}) {
           full,
           '-af',
           'atrim=start_sample=' +
-            (a - p.start) * 1600 +
+            sampleAt(a - p.start) +
             ':end_sample=' +
-            (b - p.start) * 1600 +
+            sampleAt(b - p.start) +
             ',asetpts=PTS-STARTPTS',
           path.join(tmp, wav)
         ]);
@@ -358,16 +422,22 @@ export async function exportFilm(dir, lang, opt = {}) {
       '-i',
       await list('picture.ffconcat', segments)
     ];
-    if (legacyAudio) args.push('-ss', String(first / 30), '-i', legacyAudio);
-    else
-      args.push(
-        '-f',
-        'concat',
-        '-safe',
-        '1',
-        '-i',
-        await list('sound.ffconcat', audio)
-      );
+    const soundInput = legacyAudio
+      ? ['-ss', String(first / 30), '-i', legacyAudio]
+      : [
+          '-f',
+          'concat',
+          '-safe',
+          '1',
+          '-i',
+          await list('sound.ffconcat', audio)
+        ];
+    args.push(...soundInput);
+    const duration = (end - first) / 30;
+    const normal =
+      lufs === undefined
+        ? undefined
+        : await loudness(soundInput, duration, lufs);
     const subs = captions(items, first, end),
       hasSub = !!subs.trim();
     if (hasSub) {
@@ -382,16 +452,39 @@ export async function exportFilm(dir, lang, opt = {}) {
         '-c:s',
         'mov_text',
         '-metadata:s:s:0',
-        'language=' + (lang === 'zh' ? 'zho' : 'eng')
+        'language=' +
+          ({
+            zh: 'zho',
+            en: 'eng',
+            ja: 'jpn',
+            ko: 'kor',
+            fr: 'fra',
+            de: 'deu',
+            es: 'spa',
+            it: 'ita',
+            pt: 'por',
+            ru: 'rus'
+          }[lang.split('-')[0]] ?? 'und')
       );
     const result = path.join(tmp, 'final.mp4');
     const audioCodec =
-      legacyAudio && first === 0 && end === t.frames
+      legacyAudio && lufs === undefined && first === 0 && end === t.frames
         ? ['-c:a', 'copy']
         : ['-c:a', 'aac', '-ar', '48000', '-ac', '2', '-b:a', '256k'];
     args.push(
-      '-c:v',
-      'copy',
+      ...(opt.profile === 'web'
+        ? [
+            '-c:v',
+            'libx264',
+            '-crf',
+            '22',
+            '-preset',
+            'fast',
+            '-pix_fmt',
+            'yuv420p'
+          ]
+        : ['-c:v', 'copy']),
+      ...(normal?.normalize ? ['-af', normal.normalize] : []),
       ...audioCodec,
       '-t',
       String((end - first) / 30),
@@ -401,6 +494,14 @@ export async function exportFilm(dir, lang, opt = {}) {
     );
     await ff(args);
     const report = await verify(result, end - first, !!opt.deep);
+    if (normal) {
+      const measured = await loudness(['-i', result], duration, lufs);
+      report.loudness = {
+        targetLUFS: lufs,
+        integratedLUFS: measured.measured,
+        truePeakDBTP: measured.peak
+      };
+    }
     if (hasSub) await atomic(out + '.srt', subs);
     await fs.rename(result, out);
     return {

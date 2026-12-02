@@ -7,7 +7,28 @@ import { pipeline } from 'node:stream/promises';
 import os from 'node:os';
 import { root, inside, exists, run, probe } from './io.mjs';
 
-export async function renderSession(dir, timeline, width) {
+export async function renderSession(
+  dir,
+  timeline,
+  width,
+  ratio = timeline.ratio ?? '16:9'
+) {
+  if (
+    !['16:9', '9:16', '4:5'].includes(ratio) ||
+    !Number.isSafeInteger(width) ||
+    width < 64 ||
+    width > 1920 ||
+    width % 2
+  )
+    throw Error(
+      'Choose a 16:9, 9:16 or 4:5 frame with an even width from 64 to 1920'
+    );
+  if (timeline.kind === 'patience' && ratio !== '16:9')
+    throw Error(
+      'The original film stage uses 16:9. Use the editable spread for portrait.'
+    );
+  const [rw, rh] = ratio.split(':').map(Number);
+  const height = 2 * Math.round((width * rh) / rw / 2);
   const { chromium } = await import('playwright-core');
   const chrome = [
     process.env.PAPERBOOK_CHROME,
@@ -123,7 +144,7 @@ export async function renderSession(dir, timeline, width) {
             ]
     });
     const page = await browser.newPage({
-      viewport: { width, height: Math.round((width * 9) / 16) },
+      viewport: { width, height },
       serviceWorkers: 'block'
     });
     await page.route('**/*', (r) =>
@@ -152,6 +173,8 @@ export async function renderSession(dir, timeline, width) {
         uri +
         '?w=' +
         width +
+        '&h=' +
+        height +
         '&lang=' +
         encodeURIComponent(timeline.lang)
     );
@@ -205,11 +228,13 @@ export async function renderSession(dir, timeline, width) {
         const raw = out + '.h264';
         stream = createWriteStream(raw);
         await once(stream, 'open');
+        let encoded;
         try {
-          const encoded = await Promise.race([
+          encoded = await Promise.race([
             failed,
             page.evaluate(
-              async ({ first, end }) => {
+              async ({ first, end, software }) => {
+                if (software) return false;
                 const canvas = document.querySelector('canvas');
                 const config = {
                   codec: 'avc1.64002a',
@@ -267,7 +292,11 @@ export async function renderSession(dir, timeline, width) {
                   encoder.close();
                 }
               },
-              { first, end }
+              {
+                first,
+                end,
+                software: process.env.PAPERBOOK_FORCE_SOFTWARE === '1'
+              }
             )
           ]);
           const ended = once(stream, 'finish');
@@ -362,6 +391,7 @@ export async function renderSession(dir, timeline, width) {
           stream = null;
           await fs.rm(raw, { force: true });
         }
+        return encoded ? 'webcodecs-h264' : 'ffmpeg-jpeg-libx264';
       },
       async close() {
         try {

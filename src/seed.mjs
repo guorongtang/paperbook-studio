@@ -36,6 +36,11 @@ export async function seedCredential(env = process.env, home = os.homedir()) {
 export async function record(dir, book, lang) {
   const pages = book.editions?.[lang];
   if (!pages) throw Error('No authored edition ' + lang);
+  const native = pages.flatMap((p) =>
+    (p.cues || []).filter((c) => c.colaAudio)
+  );
+  if (native.some((c) => c.seed))
+    throw Error('Choose one audio provider per cue');
   const result = [];
   for (const p of pages)
     for (const cue of p.cues || []) {
@@ -155,5 +160,9 @@ export async function record(dir, book, lang) {
           'Recording still pending. Run record again to resume: ' + cue.id
         );
     }
-  return { language: lang, recordings: result };
+  return {
+    language: lang,
+    recordings: result,
+    ...(native.length ? { colaCues: native.length, next: 'audio-next' } : {})
+  };
 }

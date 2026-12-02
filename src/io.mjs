@@ -48,7 +48,7 @@ export async function exists(p) {
     return false;
   }
 }
-export function run(bin, args, opts = {}) {
+export function run(bin, args, { captureStderr, ...opts } = {}) {
   return new Promise((resolve, reject) => {
     const proc = spawn(bin, args, {
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -61,7 +61,7 @@ export function run(bin, args, opts = {}) {
     proc.once('error', reject);
     proc.once('close', (c) =>
       c === 0
-        ? resolve(Buffer.concat(out))
+        ? resolve(Buffer.concat(captureStderr ? err : out))
         : reject(
             Error(
               bin +

@@ -10,9 +10,25 @@
 
 ## 《国王说，要有耐心》
 
+五分钟正片使用定制舞台和逐镜调度。配套的 35.6 秒双页工程把「城堡撑伞、收景翻页、过桥」做成了通用 `book` 格式。可以换整姿、改台词、选横竖构图，画稿和录音来自同一部同人片。[通用版横屏样片](https://github.com/guorongtang/paperbook-studio/releases/download/v1.1.0/patience-spread-zh-wide.mp4) · [通用版竖屏样片](https://github.com/guorongtang/paperbook-studio/releases/download/v1.1.0/patience-spread-zh-portrait.mp4) · [构图与音轨规格](examples/patience/spread.json)
+
 [中文正片 · 5 分钟](https://github.com/guorongtang/paperbook-studio/releases/download/v1.0.0/patience-zh.mp4) · [English feature · 5 minutes](https://github.com/guorongtang/paperbook-studio/releases/download/v1.0.0/patience-en.mp4) · [中文节选 · 25 秒](https://github.com/guorongtang/paperbook-studio/releases/download/v1.0.0/patience-preview.mp4) · [可编辑工程](https://github.com/guorongtang/paperbook-studio/releases/download/v1.0.0/patience-project.tar.gz)
 
 <img src="examples/patience/glider-page-turn.gif" width="960" alt="林克和塞尔达在城堡里撑开滑翔伞。纸书翻页，桥从纸面立起，两人从桥前飞过。">
+
+## 在 Cola 制作一部新纸书
+
+有 `gen_audio` 的 Cola 可以用 Seed Audio 1.5 录角色表演、按参考视频配声、给视频配另一种语言的声音或分离已有音轨。工具会把当前一步的参数交给 Cola，通过任务号恢复进度。原生能力随宿主版本和账号开放。[Cola 接入进度](https://github.com/marswaveai/cola/pull/7058) · [原生录音用法](references/cola-audio.md)
+
+把一页一段的文字交给 Cola，指定「先中文，人物动作使用整姿画稿，拟音对准接触帧」。创建时用 `new --story story.txt --layout staged --audio cola --out my-book`。Cola 按 `art-next` 逐件准备前后姿态、远景和地面纹理，再按 `audio-next` 完成表演轨。你可以点名账号里的音色，或交给它已经录好的声音。
+
+复现《国王》双页时，安装依赖后执行：
+
+```sh
+node scripts/paperbook.mjs example patience --kind spread --out my-spread
+node scripts/paperbook.mjs render --project my-spread --width 1280 --ratio 16:9 --profile web --deep --out wide.mp4
+node scripts/paperbook.mjs render --project my-spread --width 720 --ratio 9:16 --profile web --deep --out portrait.mp4
+```
 
 ## 独立运行
 
@@ -29,7 +45,7 @@ node scripts/paperbook.mjs render --project my-book --lang zh --from 04:43 --to 
 node scripts/paperbook.mjs play --file landing.mp4
 ```
 
-用新故事时，从一页一段的文稿建立底稿，或把完整的角色、画稿、动作事件和分轨写入工程规格。Agent 可以调用当前环境的生图工具准备整姿画稿，也可以使用你提供的素材。新录音使用 ListenHub Seed Audio 1.5，优先读取环境变量 LISTENHUB_API_KEY，也支持 ListenHub CLI 已保存的 OpenAPI 配置（listenhub openapi config set-key）。已录好的案例可以离线重渲。中文和英文各有表演时间线。
+用新故事时，从一页一段的文稿建立底稿，或把完整的角色、画稿、动作事件和分轨写入工程规格。Agent 可以调用当前环境的生图工具准备整姿画稿，也可以使用你提供的素材。独立终端的 `record` 通过 ListenHub OpenAPI 使用 Seed Audio 1.5，优先读取环境变量 LISTENHUB_API_KEY，也支持 ListenHub CLI 已保存的 OpenAPI 配置（listenhub openapi config set-key）。已录好的案例可以离线重渲。中文和英文各有表演时间线。
 
 ```sh
 node scripts/paperbook.mjs new --story story.txt --out new-book --lang zh

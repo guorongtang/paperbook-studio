@@ -127,3 +127,17 @@ test('desktop recording can use the saved ListenHub OpenAPI key without a shell 
     { source: 'environment', key: 'test-override' }
   );
 });
+
+test('sample boundaries share endpoints at fractional samples per frame', async () => {
+  const { sampleAt } = await import('../src/timeline.mjs');
+  for (const [fps, hz] of [
+    [30, 48000],
+    [24, 44100],
+    [30, 44100]
+  ]) {
+    let total = 0;
+    for (let f = 0; f < fps * 300; f++)
+      total += sampleAt(f + 1, fps, hz) - sampleAt(f, fps, hz);
+    assert.equal(total, hz * 300);
+  }
+});

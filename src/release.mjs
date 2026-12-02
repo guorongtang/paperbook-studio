@@ -2,11 +2,14 @@ import fs from 'node:fs/promises';
 import { createWriteStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import path from 'node:path';
+import { pageFiles } from './timeline.mjs';
 import { randomUUID } from 'node:crypto';
 import {
   root,
   cache,
   readJSON,
+  saveJSON,
+  inside,
   exists,
   fileHash,
   run,
@@ -20,7 +23,8 @@ export async function exampleAsset(example, kind) {
   const a = index.assets[kind];
   if (!a)
     throw Error('Available assets: ' + Object.keys(index.assets).join(', '));
-  const dir = path.join(cache, index.tag);
+  const tag = a.tag ?? index.tag;
+  const dir = path.join(cache, tag);
   await fs.mkdir(dir, { recursive: true });
   const dest = path.join(dir, a.name);
   if ((await exists(dest)) && (await fileHash(dest)) === a.sha256) return dest;
@@ -28,7 +32,7 @@ export async function exampleAsset(example, kind) {
   try {
     const url =
       'https://github.com/guorongtang/paperbook-studio/releases/download/' +
-      index.tag +
+      tag +
       '/' +
       a.name;
     const nativeDownload = async () => {
@@ -85,5 +89,33 @@ export async function cloneExample(name, to) {
   return freshDir(to, async (d) => {
     await run('tar', ['-xzf', archive, '-C', d]);
     await readJSON(path.join(d, 'book.json'));
+  });
+}
+
+// The published project owns the fan artwork. Keep the general-purpose engine and installation text-only.
+export async function cloneSpread(to) {
+  const archive = await exampleAsset('patience', 'project');
+  const spec = await readJSON(
+    path.join(root, 'examples', 'patience', 'spread.json')
+  );
+  const files = new Set(spec.pages.flatMap(pageFiles));
+  const alignments = [];
+  for (const page of spec.editions.zh)
+    for (const cue of page.cues) {
+      files.add(cue.file);
+      if (cue.alignment) alignments.push(cue);
+    }
+  const scoreFile = 'patience/art/score-zh.json';
+  files.add(scoreFile);
+  return freshDir(to, async (dir) => {
+    await run('tar', ['-xzf', archive, '-C', dir, ...files]);
+    const score = await readJSON(inside(dir, scoreFile));
+    for (const cue of alignments) {
+      const index = Number(path.basename(cue.file, '.wav').slice(2));
+      await saveJSON(inside(dir, cue.alignment), {
+        words: score.lines[index].words
+      });
+    }
+    await saveJSON(path.join(dir, 'book.json'), spec);
   });
 }
