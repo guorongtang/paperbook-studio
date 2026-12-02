@@ -32,9 +32,44 @@ export async function exampleAsset(example, kind) {
       index.tag +
       '/' +
       a.name;
-    const res = await fetch(url);
-    if (!res.ok) throw Error('Release download: ' + res.status + ' ' + url);
-    await pipeline(res.body, createWriteStream(temp, { flags: 'wx' }));
+    const nativeDownload = async () => {
+      const res = await fetch(url, {
+        signal: AbortSignal.timeout(15 * 60 * 1000)
+      });
+      if (!res.ok) throw Error('Release download: ' + res.status + ' ' + url);
+      await pipeline(res.body, createWriteStream(temp, { flags: 'w' }));
+    };
+    // System curl honors the user's proxy settings on macOS, Windows and Linux.
+    const proxyDownload = () =>
+      run('curl', [
+        '--fail',
+        '--location',
+        '--silent',
+        '--show-error',
+        '--retry',
+        '3',
+        '--connect-timeout',
+        '20',
+        '--max-time',
+        '900',
+        '--output',
+        temp,
+        url
+      ]);
+    const proxy = ['HTTPS_PROXY', 'https_proxy', 'ALL_PROXY', 'all_proxy'].some(
+      (k) => process.env[k]
+    );
+    try {
+      await (proxy ? proxyDownload : nativeDownload)();
+    } catch (first) {
+      try {
+        await (proxy ? nativeDownload : proxyDownload)();
+      } catch (second) {
+        throw Error(
+          'Release download failed: ' + first.message + '; ' + second.message
+        );
+      }
+    }
     if (
       (await fs.stat(temp)).size !== a.bytes ||
       (await fileHash(temp)) !== a.sha256
