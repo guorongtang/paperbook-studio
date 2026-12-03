@@ -25,6 +25,8 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg
       - run: npm ci --ignore-scripts
       - run: npx --no-install playwright-core install chromium
+      - name: Test with the installed Playwright Chromium
+        run: node --input-type=module -e "import fs from 'node:fs'; import { chromium } from 'playwright-core'; fs.appendFileSync(process.env.GITHUB_ENV, 'PAPERBOOK_CHROME=' + chromium.executablePath() + '\n')"
       - run: node scripts/paperbook.mjs doctor --deep --width 640
       - run: npm test
         env:

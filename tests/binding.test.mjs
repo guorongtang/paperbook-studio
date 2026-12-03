@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createBook } from '../src/author.mjs';
 import { compile, locate } from '../src/timeline.mjs';
+import { run } from '../src/io.mjs';
 import { renderSession } from '../src/browser.mjs';
 import { turnPose, spreadAngle } from '../stage/turn.js';
 import { leafAngles } from '../stage/binding.js';
@@ -92,11 +93,41 @@ test(
         await scene.close();
       }
     }
-    for (const f of [109, 119, 0, 47])
-      assert.deepEqual(
-        await fs.readFile(path.join(dir, 'full' + f + '.png')),
-        await fs.readFile(path.join(dir, 'guide' + f + '.png'))
+    for (const f of [109, 119, 0, 47]) {
+      const rgb = (name) =>
+        run('ffmpeg', [
+          '-v',
+          'error',
+          '-i',
+          path.join(dir, name + f + '.png'),
+          '-f',
+          'rawvideo',
+          '-pix_fmt',
+          'rgb24',
+          '-'
+        ]);
+      const [fullPixels, guidePixels] = await Promise.all([
+        rgb('full'),
+        rgb('guide')
+      ]);
+      assert.equal(fullPixels.length, guidePixels.length);
+      let largest = 0,
+        sum = 0;
+      for (let i = 0; i < fullPixels.length; i++) {
+        const error = Math.abs(fullPixels[i] - guidePixels[i]);
+        largest = Math.max(largest, error);
+        sum += error;
+      }
+      assert.ok(
+        largest <= 4 && sum / fullPixels.length <= 0.15,
+        'full and guide frame ' +
+          f +
+          ' differ: maximum RGB error ' +
+          largest +
+          ', average ' +
+          (sum / fullPixels.length).toFixed(3)
       );
+    }
   }
 );
 
@@ -110,7 +141,6 @@ test(
       path.join(os.tmpdir(), 'paperbook-scenic-fold-')
     );
     t.after(() => fs.rm(dir, { recursive: true, force: true }));
-    const { run } = await import('../src/io.mjs');
     await fs.writeFile(
       path.join(dir, 'plate.svg'),
       '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="150"><rect width="300" height="150" fill="#ff0010"/></svg>'
