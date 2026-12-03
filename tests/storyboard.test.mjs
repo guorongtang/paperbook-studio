@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { createBook } from '../src/author.mjs';
-import { planBeats, readBoard } from '../src/storyboard.mjs';
+import { alignedBeatFrames, planBeats, readBoard } from '../src/storyboard.mjs';
 import { compile, locate } from '../src/timeline.mjs';
 import { visualCoverage } from '../src/visual-coverage.mjs';
 import { exportFilm } from '../src/export.mjs';
@@ -137,7 +137,14 @@ test('recorded cuts and Foley share word onsets, timing overrides and duration f
     return p;
   };
   const measured = await check(60);
+  const guide = await compile(out, 'en', { page: 'p1' });
+  assert.equal(guide.frames, measured.frames);
+  assert.deepEqual(guide.pages[0].events, measured.events);
   assert.equal(measured.events.beat3, 90);
+  const alignment = path.join(out, spec.editions.en[0].cues[0].alignment);
+  const words = JSON.parse(await fs.readFile(alignment)).words;
+  await saveJSON(alignment, { segments: [{ words }] });
+  await check(60);
   const score = spec.editions.en[0];
   score.events = { beat2: 45 };
   await saveJSON(file, spec);
@@ -186,3 +193,33 @@ test(
     }
   }
 );
+
+test('real ASR homophones outside a unique spoken cue do not shift its cut back to an estimate', () => {
+  const text = '他抱着纸鸟绕着星球跑起来，披风鼓成了帆。叮的一声，铃铛响了。';
+  const recorded =
+    '他抱着纸鸟绕着星球跑起来，披风鼓成了翻。叮的一声，鱗当响了。';
+  const words = Array.from(recorded, (word, i) => ({
+    word,
+    start: i / 3,
+    end: (i + 1) / 3
+  }));
+  const beats = [
+    { at: '叮的一声', event: 'ring' },
+    { at: '铃铛响了', event: 'miss' }
+  ];
+  const cue = { text, at: 8, trim: 2 };
+  assert.deepEqual(alignedBeatFrames(beats, cue, words), {
+    ring: 6 + recorded.indexOf('叮') * 10
+  });
+  assert.deepEqual(
+    alignedBeatFrames(
+      beats,
+      {
+        ...cue,
+        text: '山那边传来了叮的一声，从此村里的人再也没有见到那列火车。'
+      },
+      words
+    ),
+    {}
+  );
+});

@@ -171,6 +171,30 @@ export function planBeats(page, story, lang, supplied) {
   return plan;
 }
 
+// A repeated short phrase in a different take is a poor timing anchor. Use
+// paired characters for a cheap whole-paragraph check before a partial match.
+function similarTranscript(source, recorded) {
+  if (
+    Math.min(source.length, recorded.length) <
+    Math.max(6, 0.76 * Math.max(source.length, recorded.length))
+  )
+    return false;
+  const pairs = new Map();
+  for (let i = 1; i < source.length; i++) {
+    const key = source.slice(i - 1, i + 1);
+    pairs.set(key, (pairs.get(key) ?? 0) + 1);
+  }
+  let common = 0;
+  for (let i = 1; i < recorded.length; i++) {
+    const key = recorded.slice(i - 1, i + 1),
+      left = pairs.get(key) ?? 0;
+    if (left > 0) {
+      common++;
+      pairs.set(key, left - 1);
+    }
+  }
+  return common >= 0.62 * Math.max(source.length - 1, recorded.length - 1);
+}
 // Prefer a real word onset whenever the supplied alignment transcribes this
 // edition. With translated or unmatched text the edition fractions still apply.
 export function alignedBeatFrames(beats, cue, words) {
@@ -188,13 +212,27 @@ export function alignedBeatFrames(beats, cue, words) {
     starts.set(transcript.length, w.start);
     transcript += text;
   }
-  if (transcript !== normalize(cue.text ?? '')) return {};
+  const source = normalize(cue.text ?? '');
+  const exact = transcript === source;
+  if (!exact && !similarTranscript(source, transcript)) return {};
   const events = {};
   let cursor = 0;
   for (const beat of beats) {
     const quote = normalize(beat.at);
     if (!quote) continue;
     const i = transcript.indexOf(quote, cursor);
+    if (!exact) {
+      const at = source.indexOf(quote);
+      if (
+        quote.length < 2 ||
+        at < 0 ||
+        at !== source.lastIndexOf(quote) ||
+        i !== transcript.indexOf(quote) ||
+        i !== transcript.lastIndexOf(quote) ||
+        Math.abs(i / transcript.length - at / source.length) > 0.12
+      )
+        continue;
+    }
     if (i < 0) continue;
     cursor = i + quote.length;
     if (starts.has(i))

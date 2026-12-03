@@ -279,6 +279,9 @@ test('native onboarding uses the requested speaker, direct recording remains ava
       location: 'p1.colaAudio.text'
     }
   );
+  await assert.rejects(compile(out, 'zh', { page: 'p1' }), {
+    code: 'GUIDE_DURATION'
+  });
   const guide = await compile(out, 'zh', { page: 'p1', frames: 120 });
   assert.equal(guide.frames, 120);
   assert.deepEqual(guide.pages[0].cues, []);

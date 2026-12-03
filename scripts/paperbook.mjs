@@ -79,7 +79,7 @@ const help = {
       '--project book --lang zh [--from seconds --to seconds] [--ratio 16:9|9:16|4:5] [--out report.json]',
     inspect: '--project book --lang zh [--at 02:43]',
     guide:
-      '--project book --page id --seconds 4..360 --out guide.mp4 [--lock-timing] [--width 640] [--ratio 9:16]',
+      '--project book --page id [--seconds 4..360] --out guide.mp4 [--lock-timing] [--width 640] [--ratio 9:16]',
     still: '--project book --at 02:43 --out frame.png',
     revise:
       '--project book --asset relative/image.webp --with replacement.webp',
@@ -346,8 +346,14 @@ async function main() {
       );
     }
     if (cmd === 'guide') {
-      const frames = Math.round(Number(need('seconds')) * 30);
-      const timeline = await compile(dir, lang, { page: need('page'), frames });
+      const timeline = await compile(dir, lang, {
+        page: need('page'),
+        frames:
+          o.seconds === undefined
+            ? undefined
+            : Math.round(Number(o.seconds) * 30)
+      });
+      const frames = timeline.frames;
       const out = path.resolve(need('out'));
       if (await exists(out)) throw Error('Output exists');
       await fs.mkdir(path.dirname(out), { recursive: true });

@@ -117,9 +117,10 @@ export async function compile(dir, lang, guide) {
   if (
     guide &&
     (!b.pages.some((p) => p.id === guide.page) ||
-      !Number.isInteger(guide.frames) ||
-      guide.frames < 120 ||
-      guide.frames > 10800)
+      (guide.frames !== undefined &&
+        (!Number.isInteger(guide.frames) ||
+          guide.frames < 120 ||
+          guide.frames > 10800)))
   )
     throw Error('Choose a page and a 4–360 second guide');
   const ready = guide ? await readyNativeFiles(dir, b, lang) : null;
@@ -213,7 +214,7 @@ export async function compile(dir, lang, guide) {
         throw Error(
           'Visual timing needs a narration cue and event fractions on ' + src.id
         );
-      if (guide) {
+      if (guide?.frames !== undefined) {
         const turn =
           score.turnFrames ??
           score.pictureGuide?.turn ??
@@ -239,8 +240,16 @@ export async function compile(dir, lang, guide) {
       if (
         guide &&
         (cue.colaAudio ? !ready.has(cue.file) : !(await exists(file)))
-      )
+      ) {
+        if (guide.frames === undefined && speech.has(cue.kind))
+          throw Object.assign(
+            Error(
+              'Record the narration or specify the silent guide duration using --seconds'
+            ),
+            { code: 'GUIDE_DURATION', location: src.id }
+          );
         continue;
+      }
       if (!(await exists(file)))
         throw Error(
           'Missing audio ' + cue.file + ' (record or import the edition first)'
@@ -293,7 +302,11 @@ export async function compile(dir, lang, guide) {
         if (timing?.cue === cue.id) placeDrawings(at, length);
         if (cue.alignment) {
           const aligned = await readJSON(inside(dir, cue.alignment)),
-            words = aligned.words;
+            words =
+              aligned.words ??
+              (Array.isArray(aligned.segments)
+                ? aligned.segments.flatMap((segment) => segment?.words ?? [])
+                : undefined);
           if (
             !Array.isArray(words) ||
             !words.length ||
@@ -311,12 +324,20 @@ export async function compile(dir, lang, guide) {
               out,
               words
             );
+            const candidate = { ...events };
             for (const [event, frame] of Object.entries(measured))
               if (
                 Object.hasOwn(timing.fractions, event) &&
                 !Object.hasOwn(score.events ?? {}, event)
               )
-                events[event] = frame;
+                candidate[event] = frame;
+            const cuts = (src.visualBeats ?? []).map(
+              (beat) => candidate[beat.event]
+            );
+            // A partial transcript can put a measured onset across an estimated
+            // neighbour. Keep the original ordered edit until that cue is resolved.
+            if (cuts.every((frame, index) => !index || frame > cuts[index - 1]))
+              Object.assign(events, candidate);
           }
           for (const [event, anchor] of Object.entries(anchored)) {
             if (anchor.cue !== cue.id) continue;
@@ -418,6 +439,13 @@ export async function compile(dir, lang, guide) {
       throw Error('Allow at least 12 frames for a physical page turn');
     for (const cue of cues)
       if (cue.relative === 'turn') cue.at = body + Math.floor(turn * 0.47);
+    if (guide && (body + turn < 120 || body + turn > 10800))
+      throw Object.assign(
+        Error(
+          'The measured page must fit a 4–360 second guide. Set --seconds to pad a short page or divide a long page.'
+        ),
+        { code: 'GUIDE_DURATION', location: src.id }
+      );
     const page = {
       ...src,
       spreadIndex: i,
