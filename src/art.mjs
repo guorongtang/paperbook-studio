@@ -14,7 +14,8 @@ import {
 import { views } from './storyboard.mjs';
 import { cutoutMatte, removeBacking } from './matte.mjs';
 
-const cutoutRole = (role) => !['floor', 'studio', 'verso'].includes(role);
+const cutoutRole = (role) =>
+  !['floor', 'studio', 'verso', 'panel'].includes(role);
 const storyPiece = (role) => ['pose', 'insert'].includes(role);
 const paperStyle =
   'Hand-cut illustrated paper, inked contours, matte pigment and fine paper grain.';
@@ -25,7 +26,14 @@ const skylineBacking =
 const backingDirection =
   'Delivery backing for this generation: paint the silhouette on one solid vivid magenta (#ff00ff) key field extending to every edge. The importer creates transparency from this field. Use this reserved colour only outside the piece and in openings. Keep the field untextured and shadowless.';
 
-export function stagePage(page, beats, firstPageId, priorCast, environment) {
+export function stagePage(
+  page,
+  beats,
+  firstPageId,
+  priorCast,
+  environment,
+  backdrop
+) {
   const dir = 'art/' + page.id + '/';
   const location =
     environment ||
@@ -45,8 +53,10 @@ export function stagePage(page, beats, firstPageId, priorCast, environment) {
   const assets = [
     job(
       'setting',
-      'backdrop',
-      'One low, distant panorama for a folded paper skyline. Fill the entire width and bottom edge with continuous scenery. Reserve the plain key colour above its irregular upper contour. View straight on. Empty scenery only, behind the separately mounted cast. Leave out people, creatures, story props, lettering and the book itself.',
+      backdrop === 'panel' ? 'panel' : 'backdrop',
+      backdrop === 'panel'
+        ? 'A panoramic rectangular theatre backcloth, printed edge to edge with sky and distant scenery. Opaque pigment in every corner, straight-on elevation, no figures, type or foreground props.'
+        : 'One low, distant panorama for a folded paper skyline. Fill the entire width and bottom edge with continuous scenery. Reserve the plain key colour above its irregular upper contour. View straight on. Empty scenery only, behind the separately mounted cast. Leave out people, creatures, story props, lettering and the book itself.',
       '16:9'
     ),
     job(
@@ -159,7 +169,9 @@ export async function artNext(dir, book, allReady = false) {
       continue;
     }
     const prompt = inside(dir, '.paperbook/prompts/' + asset.file + '.txt');
-    const plate = ['floor', 'backdrop', 'studio', 'verso'].includes(asset.role);
+    const plate = ['floor', 'backdrop', 'panel', 'studio', 'verso'].includes(
+      asset.role
+    );
     const basePrompt = asset.prompt.replace(
       legacyPagePrompt,
       paperStyle + '\n'
@@ -243,7 +255,10 @@ export async function artImport(dir, book, file, source, cloudId) {
     if (!matte)
       throw Object.assign(
         Error(
-          'Supply a transparent cutout or a cutout on the uniform magenta backing requested by art-next'
+          'Supply a transparent cutout or a cutout on the uniform magenta backing requested by art-next' +
+            (spec.role === 'backdrop'
+              ? '. For an intentionally full-bleed rectangular backdrop, set its art brief role to panel.'
+              : '')
         ),
         {
           code: 'ART_MATTE',

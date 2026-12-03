@@ -218,7 +218,8 @@ export async function createBook(out, opts) {
             beats,
             b.pages[0].id,
             priorCast,
-            board?.[i].environment?.trim()
+            board?.[i].environment?.trim(),
+            board?.[i].backdrop
           );
           priorCast =
             staged.visualBeats.findLast((b) => b.view !== 'detail')?.file ??

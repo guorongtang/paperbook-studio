@@ -115,6 +115,8 @@ export function readBoard(input, pages) {
         p.page,
         'Describe the scenery in environment using a short string'
       );
+    if (p.backdrop !== undefined && !['skyline', 'panel'].includes(p.backdrop))
+      invalid(p.page, 'Choose skyline or panel for backdrop');
     return p;
   });
 }

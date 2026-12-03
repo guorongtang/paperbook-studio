@@ -25,6 +25,25 @@ test('register an opaque generated JPEG with a keyed hole and a white subject on
     '2',
     source
   ]);
+  const { stagePage, artNext } = await import('../src/art.mjs');
+  const stage = stagePage(
+    { id: 'p1' },
+    [{ at: 'Sunrise', view: 'wide', draw: 'A calm bay.' }],
+    'p1',
+    undefined,
+    'A calm bay at dawn.',
+    'panel'
+  );
+  const panelBook = { pages: [stage], artReferences: ['cast'] };
+  const plate = await artNext(dir, panelBook);
+  assert.equal(plate.role, 'panel');
+  assert.equal(plate.call.arguments.reference_images, undefined);
+  assert.doesNotMatch(
+    await fs.readFile(plate.call.arguments.prompt_file, 'utf8'),
+    /magenta/i
+  );
+  const imported = await artImport(dir, panelBook, plate.asset, source);
+  assert.equal(imported.matte, undefined);
   const result = await artImport(dir, book, file, source);
   assert.equal(result.matte, 'magenta');
   const raw = await run('ffmpeg', [
