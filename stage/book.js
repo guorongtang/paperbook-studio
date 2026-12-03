@@ -180,6 +180,7 @@ for (const page of timeline.pages) {
   cardstock(left, -1, material('#efe0bd'));
   const stock = [cardstock(right, 1, material('#efe0bd'))];
   const mounts = [],
+    scenicPanels = [],
     archHinges = [];
   function mount(x, z) {
     const leaf = x < 0 ? left : right,
@@ -257,7 +258,7 @@ for (const page of timeline.pages) {
       const height = page.set.backdropHeight ?? 2.7;
       const panel = await printHalf(page.set.backdrop, side, leafWidth, height);
       mount((side * leafWidth) / 2, -2.78).add(panel);
-      panel.position.y = height / 2;
+      scenicPanels.push({ panel, height });
       panel.castShadow = true;
     }
     for (const arch of page.set?.arches ?? []) {
@@ -371,6 +372,7 @@ for (const page of timeline.pages) {
     underneath,
     bend: bendLeaf(stock),
     mounts,
+    scenicPanels,
     actors,
     archHinges
   });
@@ -398,6 +400,16 @@ window.frameAt = function (seconds, inspect = false) {
     const rise = m.userData.actor ? cast : fold;
     m.rotation.x = (m.position.z < 0 ? 1 : -1) * (1 - rise) * Math.PI * 0.495;
     m.visible = rise > 0.012;
+  }
+  // A scenic print emerges from a pocket at its hinge. Clipping both the
+  // geometry and its print to the exposed strip avoids flashing a full,
+  // almost-horizontal rectangle on the first visible frame of a new spread.
+  const exposed = ease(fold / 0.55);
+  for (const { panel, height } of s.scenicPanels) {
+    panel.scale.y = exposed;
+    panel.position.y = (height * exposed) / 2;
+    panel.material.map.repeat.y = exposed;
+    panel.material.map.offset.y = 1 - exposed;
   }
   for (const { base, event } of s.archHinges) {
     const dt = j - p.events[event];

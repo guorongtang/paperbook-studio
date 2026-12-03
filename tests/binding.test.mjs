@@ -99,3 +99,72 @@ test(
       );
   }
 );
+
+test(
+  'an opaque scenic panel progressively emerges on the first visible frames',
+  {
+    skip: !process.env.PAPERBOOK_RENDER_TEST
+  },
+  async (t) => {
+    const dir = await fs.mkdtemp(
+      path.join(os.tmpdir(), 'paperbook-scenic-fold-')
+    );
+    t.after(() => fs.rm(dir, { recursive: true, force: true }));
+    const { run } = await import('../src/io.mjs');
+    await fs.writeFile(
+      path.join(dir, 'plate.svg'),
+      '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="150"><rect width="300" height="150" fill="#ff0010"/></svg>'
+    );
+    await fs.writeFile(
+      path.join(dir, 'book.json'),
+      JSON.stringify({
+        kind: 'book',
+        version: 1,
+        fps: 30,
+        pages: [
+          {
+            id: 'p',
+            title: '',
+            layers: [],
+            set: { label: false, backdrop: 'plate.svg' }
+          }
+        ],
+        editions: { en: [{ page: 'p', minFrames: 130, cues: [] }] }
+      })
+    );
+    const scene = await renderSession(dir, await compile(dir, 'en'), 320);
+    const count = async (frame) => {
+      const file = path.join(dir, frame + '.png');
+      await scene.still(frame, file);
+      const img = await run('ffmpeg', [
+        '-v',
+        'error',
+        '-i',
+        file,
+        '-f',
+        'rawvideo',
+        '-pix_fmt',
+        'rgb24',
+        '-'
+      ]);
+      let painted = 0;
+      for (let i = 0; i < img.length; i += 3)
+        if (img[i] > img[i + 1] * 2 && img[i] > img[i + 2] * 2) painted++;
+      return painted;
+    };
+    try {
+      const early = await count(2),
+        raised = await count(24);
+      assert.ok(raised > 1000);
+      assert.ok(
+        early < raised * 0.09,
+        'nearly folded panel should expose only a narrow strip: ' +
+          early +
+          '/' +
+          raised
+      );
+    } finally {
+      await scene.close();
+    }
+  }
+);
