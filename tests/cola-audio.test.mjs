@@ -367,3 +367,27 @@ test('a guide locks the turn and event frames while a full-page Foley stem prese
   await saveJSON(path.join(dir, 'book.json'), book);
   await assert.rejects(compile(dir, 'zh'), { code: 'PICTURE_TIMING_CHANGED' });
 });
+
+test('an explicit no-estimate dispatch is recorded once and can recover its task', async (t) => {
+  const { dir, book } = await project(t, [speech]);
+  const { job } = await audioNext(dir, book, 'zh');
+  await assert.rejects(audioDispatch(dir, book, 'zh', job, {}), {
+    code: 'AUDIO_DISPATCH_STATE'
+  });
+  const flag = { 'skip-estimate': true };
+  const create = await audioDispatch(dir, book, 'zh', job, flag);
+  assert.equal(create.call.arguments.action, 'create_audio');
+  await assert.rejects(audioDispatch(dir, book, 'zh', job, flag), {
+    code: 'AUDIO_DISPATCH_STATE'
+  });
+  const state = JSON.parse(
+    await fs.readFile(nativeJobs(dir, book, 'zh')[0].receipt, 'utf8')
+  );
+  assert.equal(state.estimateSkipped, true);
+  assert.equal(state.quote, undefined);
+  await audioResult(dir, book, 'zh', job, '', 'cold-task-id');
+  assert.equal(
+    (await audioNext(dir, book, 'zh')).call.arguments.task_id,
+    'cold-task-id'
+  );
+});

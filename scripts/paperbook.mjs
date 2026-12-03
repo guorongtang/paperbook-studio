@@ -63,13 +63,14 @@ const help = {
     example:
       'example patience --kind zh|en|preview|spread-wide|spread-portrait [--open]; use --kind project --out new-directory for an editable copy; --kind spread for the two-page generic book',
     new: '--out new-project --story story.txt [--ratio 16:9|9:16|4:5] [--lang zh] [--storyboard beats.json] [--layout staged|bare] [--audio cola|direct] [--voice speaker-id] OR --spec path/to/book.json',
-    'art-next': '--project book — next staged artwork brief and image call',
+    'art-next':
+      '--project book [--ready] — next drawing or all independent image calls',
     'art-import':
       '--project book --asset registered.png --with saved-image [--file-id cloudFileId]',
     'audio-next':
       '--project book [--lang zh] — next native gen_audio call or completed edition',
     'audio-dispatch':
-      '--project book --job key after quote confirmation [--unsent | --requote]',
+      '--project book --job key after quote confirmation [--unsent | --requote | --skip-estimate]',
     'audio-result':
       '--project book --job key --file tool-result.txt OR --task task_id',
     record: '--project book --lang zh',
@@ -112,9 +113,16 @@ async function main() {
     allowPositionals: true,
     options: Object.fromEntries([
       ...keys.map((k) => [k, { type: 'string' }]),
-      ...['open', 'deep', 'help', 'unsent', 'requote', 'lock-timing'].map(
-        (k) => [k, { type: 'boolean' }]
-      )
+      ...[
+        'open',
+        'deep',
+        'help',
+        'unsent',
+        'ready',
+        'requote',
+        'skip-estimate',
+        'lock-timing'
+      ].map((k) => [k, { type: 'boolean' }])
     ])
   });
   const [cmd, name] = args.positionals;
@@ -317,7 +325,7 @@ async function main() {
     if (cmd.startsWith('art-')) {
       const book = await readJSON(path.join(dir, 'book.json'));
       return cmd === 'art-next'
-        ? artNext(dir, book)
+        ? artNext(dir, book, o.ready)
         : artImport(dir, book, need('asset'), need('with'), o['file-id']);
     }
     if (cmd.startsWith('audio-')) {

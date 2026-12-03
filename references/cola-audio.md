@@ -40,6 +40,8 @@
 以下各命令都从 Skill 的 `scripts/paperbook.mjs` 执行，传同一个 `--project` 和 `--lang`。CLI 的 `call` 可原样作为 Cola 的 `tool_call` 参数，估价由当前账号的原生工具完成。
 
 1. 运行 `audio-next`。返回 `stage=estimate` 时执行它给的估价调用。将工具的 JSON 回复或原样可见文字写入临时结果文件，运行 `audio-result --job <job> --file <结果文件>`。保留服务报价的单位，向用户报出估价，依照当前宿主指引取得确认。
+宿主另支持本次任务明确要求不查费用时直接创建。仅在这种情况下用 `audio-dispatch --job <job> --skip-estimate`。程序记录跳过估价，并保留任务恢复与重复提交保护。报价接口返回 404 本身不构成授权。
+
 2. 得到本次确认后运行 `audio-dispatch --job <job>`，执行返回的 `create_audio` 调用。CLI 会先在磁盘记下准备提交的请求。收到任务号即可用 `audio-result --job <job> --task <task_id>` 保存进度。
 3. 将返回结果交给 `audio-result --job <job> --file <结果文件>`。它同时接受带 `content/details` 的 ToolResult 和原样可见文本。单输出也可以保留回复内的 `Saved to: …` 和 `task_id: …` 两行。分轨需要保留结果中的轨道标签及文件顺序。CLI 只持久保存任务号、来源和文件哈希，导入的音轨会转换为 48 kHz WAV。结果临时文件可在导入后删除。
 4. 重复 `audio-next` 至 `complete`。对于已有任务，它只返回 `get_audio` 或 `retry_audio_output`。等待时被打断，先在 Cola 当前会话里找已发出的任务号。如果明确确认创建调用从未执行，`audio-dispatch --unsent` 可取回那次调用。服务明确报出不可恢复的失败，修正输入可得到新请求；确须原参数重做时用 `audio-dispatch --requote` 重新估价。

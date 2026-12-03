@@ -133,7 +133,16 @@ export async function locked(file, work) {
 }
 export async function freshDir(dest, fill) {
   dest = path.resolve(dest);
-  if (await exists(dest)) throw Error('Destination already exists: ' + dest);
+  if (await exists(dest))
+    throw Object.assign(
+      Error(
+        'Destination already exists. Choose a new subdirectory for --out inside your workspace: ' + dest
+      ),
+      {
+        code: 'DESTINATION_EXISTS',
+        location: dest
+      }
+    );
   await fs.mkdir(path.dirname(dest), { recursive: true });
   const temp = await fs.mkdtemp(path.join(path.dirname(dest), '.paperbook-'));
   try {

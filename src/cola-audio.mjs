@@ -271,6 +271,8 @@ function findJob(dir, book, lang, key) {
 export async function audioDispatch(dir, book, lang, key, opts) {
   const job = findJob(dir, book, lang, key);
   const state = await stateFor(job);
+  if (opts['skip-estimate'] && (opts.unsent || opts.requote))
+    fail('AUDIO_DISPATCH_STATE', 'Choose one dispatch option per call');
   if (opts.requote && state.stage === 'failed') {
     await saveJSON(job.receipt, {
       stage: 'estimate',
@@ -278,15 +280,22 @@ export async function audioDispatch(dir, book, lang, key, opts) {
     });
     return instruction(job, { stage: 'estimate' });
   }
+  const skipEstimate =
+    opts['skip-estimate'] === true && state.stage === 'estimate';
   if (
     state.stage !== 'quoted' &&
+    !skipEstimate &&
     !(state.stage === 'dispatched' && opts.unsent)
   )
     fail(
       'AUDIO_DISPATCH_STATE',
       'A confirmed quote is required. Use audio-next to resume an existing task.'
     );
-  await saveJSON(job.receipt, { ...state, stage: 'dispatched' });
+  await saveJSON(job.receipt, {
+    ...state,
+    ...(skipEstimate ? { estimateSkipped: true } : {}),
+    stage: 'dispatched'
+  });
   return {
     job: key,
     call: toolCall({
@@ -442,7 +451,10 @@ export async function audioResult(dir, book, lang, key, raw, explicitTask) {
     return instruction(job, state);
   }
   if (result.nonExecution && prior.stage === 'dispatched') {
-    const state = { ...prior, stage: 'quoted' };
+    const state = {
+      ...prior,
+      stage: prior.estimateSkipped ? 'estimate' : 'quoted'
+    };
     await saveJSON(job.receipt, state);
     return instruction(job, state);
   }

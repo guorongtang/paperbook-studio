@@ -12,6 +12,11 @@ import {
 } from './io.mjs';
 
 import { views } from './storyboard.mjs';
+import { cutoutMatte, removeBacking } from './matte.mjs';
+
+const cutoutRole = (role) => !['floor', 'studio', 'verso'].includes(role);
+const backingDirection =
+  'Delivery backing for this generation: paint the silhouette on one solid vivid magenta (#ff00ff) key field extending to every edge. The importer creates transparency from this field. Use this reserved colour only outside the piece and in openings. Keep the field untextured and shadowless.';
 
 export function stagePage(page, story, beats, firstPageId, priorCast) {
   const dir = 'art/' + page.id + '/';
@@ -29,13 +34,13 @@ export function stagePage(page, story, beats, firstPageId, priorCast) {
     job(
       'setting',
       'backdrop',
-      'One panoramic distant skyline or interior silhouette for this setting. Front view, bottom flush to page, clear transparent sky outside its contour. Omit the cast, lettering and book itself.',
+      'One low, distant panorama for a folded paper skyline. Fill the entire width and bottom edge with continuous scenery. Reserve the plain key colour above its irregular upper contour. View straight on. Omit postcard borders, cast, lettering and the book itself.',
       '16:9'
     ),
     job(
       'ground',
       'floor',
-      'Overhead printed ground texture matching this scene. Edge-to-edge terrain, even light, without people, perspective or page folds.',
+      'An overhead printed ground texture matching this scene, filling the rectangular image corner to corner so it can be printed across an entire spread. Even light and small-scale ground details throughout. Exclude isolated grass cutouts, a separate background, people, perspective and page folds.',
       '16:9'
     )
   ];
@@ -53,7 +58,7 @@ export function stagePage(page, story, beats, firstPageId, priorCast) {
         beat.at +
         '\n' +
         beat.draw +
-        '\nA single new die-cut illustration for this shot. Depict only what the line and drawing direction establish. Fit the entire silhouette inside the canvas. Keep recognizable characters, costume, props and screen direction consistent. Transparent exterior, clear margins, stable mounting edge, no lettering or printed panel border.',
+        '\nA single new die-cut illustration for this shot. Depict only what the line and drawing direction establish. Fit the entire silhouette inside the canvas. Keep recognizable characters, costume, props and screen direction consistent. Clear space around the silhouette, generous margins, stable mounting edge, no lettering or printed panel border.',
       '1:1',
       poseReference
     );
@@ -121,22 +126,40 @@ export function stagePage(page, story, beats, firstPageId, priorCast) {
 }
 const briefs = (book) => (book.pages ?? []).flatMap((p) => p.artBriefs ?? []);
 const refIndex = (dir) => path.join(dir, '.paperbook', 'art-references.json');
-export async function artNext(dir, book) {
+export async function artNext(dir, book, allReady = false) {
   const index = refIndex(dir),
     ids = (await exists(index)) ? await readJSON(index) : {};
-  for (const asset of briefs(book)) {
+  const assets = briefs(book),
+    registered = new Set(assets.map((a) => a.file));
+  const jobs = [],
+    waiting = [];
+  const visualBeats = new Map(
+    book.pages.flatMap((p) => p.visualBeats ?? []).map((b) => [b.file, b])
+  );
+  for (const asset of assets) {
     if (await exists(inside(dir, asset.file))) continue;
+    if (
+      allReady &&
+      registered.has(asset.reference) &&
+      !(await exists(inside(dir, asset.reference)))
+    ) {
+      waiting.push({ file: asset.file, reference: asset.reference });
+      continue;
+    }
     const prompt = inside(dir, '.paperbook/prompts/' + asset.file + '.txt');
-    await atomic(prompt, asset.prompt);
+    await atomic(
+      prompt,
+      cutoutRole(asset.role)
+        ? asset.prompt + '\n' + backingDirection
+        : asset.prompt
+    );
     const refs = [
       ...new Set(
         [...(book.artReferences ?? []), ids[asset.reference]].filter(Boolean)
       )
     ];
-    const beat = book.pages
-      .flatMap((p) => p.visualBeats ?? [])
-      .find((b) => b.file === asset.file);
-    return {
+    const beat = visualBeats.get(asset.file);
+    const job = {
       asset: asset.file,
       role: asset.role,
       reference: asset.reference,
@@ -153,8 +176,16 @@ export async function artNext(dir, book) {
       },
       next: 'Inspect the saved image, then use art-import with its local path. Keep identities consistent with the supplied character references.'
     };
+    if (!allReady) return job;
+    jobs.push(job);
   }
-  return { stage: 'complete', assets: briefs(book).length };
+  if (jobs.length) return { stage: 'ready', jobs, waiting };
+  if (waiting.length)
+    throw Object.assign(
+      Error('Resolve missing or circular illustration references'),
+      { code: 'ART_REFERENCE', location: waiting }
+    );
+  return { stage: 'complete', assets: assets.length };
 }
 export async function artImport(dir, book, file, source, cloudId) {
   const spec = briefs(book).find((a) => a.file === file);
@@ -169,35 +200,80 @@ export async function artImport(dir, book, file, source, cloudId) {
   );
   if (!stream || stream.width < 128 || stream.height < 128)
     throw Error('Supply an illustration at least 128 pixels on each side');
-  if (!['floor', 'studio', 'verso'].includes(spec.role)) {
-    const alpha = await run('ffmpeg', [
+  let matte;
+  if (cutoutRole(spec.role)) {
+    const sample = await run('ffmpeg', [
       '-v',
       'error',
       '-i',
       source,
       '-vf',
-      'format=rgba,alphaextract,scale=96:96',
+      'scale=96:96:flags=neighbor',
       '-frames:v',
       '1',
       '-pix_fmt',
-      'gray',
+      'rgba',
       '-f',
       'rawvideo',
       '-'
     ]);
-    if (Math.min(...alpha) > 20 || Math.max(...alpha) < 220)
-      throw Error(
-        'This cutout needs both a transparent exterior and a visible printed interior'
+    matte = cutoutMatte(sample, 96, 96);
+    if (!matte)
+      throw Object.assign(
+        Error(
+          'Supply a transparent cutout or a cutout on the uniform magenta backing requested by art-next'
+        ),
+        {
+          code: 'ART_MATTE',
+          location: file
+        }
       );
   }
   await fs.mkdir(path.dirname(dest), { recursive: true });
   const tmp = dest + '.' + randomUUID() + '.png';
+  const raw = tmp + '.rgba.part';
   try {
+    let input = ['-i', source];
+    if (matte && matte.mode !== 'alpha') {
+      const pam = await run('ffmpeg', [
+        '-v',
+        'error',
+        '-i',
+        source,
+        '-frames:v',
+        '1',
+        '-pix_fmt',
+        'rgba',
+        '-f',
+        'image2pipe',
+        '-c:v',
+        'pam',
+        '-'
+      ]);
+      // Read decoded dimensions: autorotation can swap a JPEG's stored width and height.
+      const headerEnd = pam.indexOf('ENDHDR\n');
+      const header = pam.toString('ascii', 0, headerEnd);
+      const width = Number(header.match(/^WIDTH (\d+)$/m)?.[1]);
+      const height = Number(header.match(/^HEIGHT (\d+)$/m)?.[1]);
+      const pixels = pam.subarray(headerEnd + 7);
+      if (headerEnd < 0 || pixels.length !== width * height * 4)
+        throw Error('Unexpected cutout dimensions');
+      await fs.writeFile(raw, removeBacking(pixels, matte, width));
+      input = [
+        '-f',
+        'rawvideo',
+        '-pix_fmt',
+        'rgba',
+        '-video_size',
+        width + 'x' + height,
+        '-i',
+        raw
+      ];
+    }
     await run('ffmpeg', [
       '-v',
       'error',
-      '-i',
-      source,
+      ...input,
       '-frames:v',
       '1',
       '-pix_fmt',
@@ -213,6 +289,7 @@ export async function artImport(dir, book, file, source, cloudId) {
     await fs.rename(tmp, dest);
   } finally {
     await fs.rm(tmp, { force: true });
+    await fs.rm(raw, { force: true });
   }
-  return { asset: file };
+  return { asset: file, ...(matte ? { matte: matte.mode } : {}) };
 }
