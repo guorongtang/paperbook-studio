@@ -123,3 +123,27 @@ test('green key removes contaminated edges and respects interior paint; printed 
   );
   assert.equal(cutoutMatte(checker, size, size), null);
 });
+
+test('wide cast shadows on the keyed backing disappear while enclosed artwork retains its pigment', async () => {
+  const { cutoutMatte, removeBacking } = await import('../src/matte.mjs');
+  const width = 60,
+    data = Buffer.alloc(width * width * 4);
+  const set = (x, y, color) => data.set(color, (y * width + x) * 4);
+  for (let y = 0; y < width; y++)
+    for (let x = 0; x < width; x++) {
+      let c = [241, 14, 209, 255];
+      if (x >= 8 && x <= 50 && y >= 17 && y <= 44) c = [201, 147, 76, 255];
+      if (x >= 10 && x < 48 && y >= 45 && y < 56) c = [99, 1, 74, 255];
+      if (x >= 23 && x < 35 && y >= 27 && y < 36) c = [99, 1, 74, 255];
+      set(x, y, c);
+    }
+  const m = cutoutMatte(data, width, width);
+  assert.equal(m.mode, 'magenta');
+  removeBacking(data, m, width);
+  const at = (x, y) => [
+    ...data.subarray((y * width + x) * 4, (y * width + x + 1) * 4)
+  ];
+  assert.equal(at(27, 50)[3], 0);
+  assert.deepEqual(at(27, 31), [99, 1, 74, 255]);
+  assert.deepEqual(at(26, 42), [201, 147, 76, 255]);
+});

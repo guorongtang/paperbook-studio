@@ -52,16 +52,23 @@ export function removeBacking(pixels, matte, width) {
   const { key, inner, outer } = matte;
   const inner2 = inner * inner,
     outer2 = outer * outer;
+  // Seed clear field pixels before unmixing antialiasing, so the shadow mask
+  // still sees the colours actually delivered by the image model.
   for (let i = 0; i < pixels.length; i += 4) {
+    const d2 =
+      (pixels[i] - key[0]) ** 2 +
+      (pixels[i + 1] - key[1]) ** 2 +
+      (pixels[i + 2] - key[2]) ** 2;
+    if (d2 <= inner2) pixels.fill(0, i, i + 4);
+  }
+  removeKeyShadows(pixels, key, width);
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (!pixels[i + 3]) continue;
     const dr = pixels[i] - key[0],
       dg = pixels[i + 1] - key[1],
       db = pixels[i + 2] - key[2];
     const d2 = dr * dr + dg * dg + db * db;
     if (d2 >= outer2) continue;
-    if (d2 <= inner2) {
-      pixels.fill(0, i, i + 4);
-      continue;
-    }
     const a = (Math.sqrt(d2) - inner) / (outer - inner);
     // Remove the backing colour from antialiased edge pixels as well.
     for (let c = 0; c < 3; c++)
@@ -113,4 +120,56 @@ export function removeBacking(pixels, matte, width) {
     );
   }
   return pixels;
+}
+
+// A model can paint a contact shadow onto the requested backing. Its RGB value
+// may be far from the key while its hue still follows the same line to black.
+// Remove only matching shadow regions that actually border the cleared field.
+function removeKeyShadows(pixels, key, width) {
+  const count = pixels.length / 4,
+    mask = new Uint8Array(count);
+  const norm = key[0] ** 2 + key[1] ** 2 + key[2] ** 2;
+  let candidates = 0;
+  for (let n = 0; n < count; n++) {
+    const i = n * 4;
+    if (!pixels[i + 3]) continue;
+    const r = pixels[i],
+      g = pixels[i + 1],
+      b = pixels[i + 2];
+    const scale = (r * key[0] + g * key[1] + b * key[2]) / norm;
+    if (scale < 0.1 || scale > 1.12) continue;
+    const residual =
+      (r - scale * key[0]) ** 2 +
+      (g - scale * key[1]) ** 2 +
+      (b - scale * key[2]) ** 2;
+    if (residual > (8 + 42 * scale) ** 2) continue;
+    mask[n] = 1;
+    candidates++;
+  }
+  if (!candidates) return;
+  const queue = new Uint32Array(candidates);
+  let tail = 0;
+  const mark = (n) => {
+    if (!mask[n]) return;
+    mask[n] = 0;
+    pixels.fill(0, n * 4, n * 4 + 4);
+    queue[tail++] = n;
+  };
+  for (let n = 0; n < count; n++) {
+    if (!mask[n]) continue;
+    if (
+      (n % width && !pixels[(n - 1) * 4 + 3]) ||
+      (n % width < width - 1 && !pixels[(n + 1) * 4 + 3]) ||
+      (n >= width && !pixels[(n - width) * 4 + 3]) ||
+      (n + width < count && !pixels[(n + width) * 4 + 3])
+    )
+      mark(n);
+  }
+  for (let head = 0; head < tail; head++) {
+    const n = queue[head];
+    if (n % width) mark(n - 1);
+    if (n % width < width - 1) mark(n + 1);
+    if (n >= width) mark(n - width);
+    if (n + width < count) mark(n + width);
+  }
 }
