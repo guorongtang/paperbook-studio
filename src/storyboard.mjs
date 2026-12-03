@@ -107,7 +107,15 @@ export function readBoard(input, pages) {
         pages[i].page,
         'Expected page ID in story order and at least one visual beat'
       );
-    return p.beats;
+    if (
+      p.environment !== undefined &&
+      (typeof p.environment !== 'string' || !p.environment.trim())
+    )
+      invalid(
+        p.page,
+        'Describe the scenery in environment using a short string'
+      );
+    return p;
   });
 }
 export function planBeats(page, story, lang, supplied) {

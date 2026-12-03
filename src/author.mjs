@@ -212,13 +212,13 @@ export async function createBook(out, opts) {
         b.pages = b.pages.map((p, i) => {
           const score = pages[i],
             cue = score.cues[0];
-          const beats = planBeats(p.id, cue.text, lang, board?.[i]);
+          const beats = planBeats(p.id, cue.text, lang, board?.[i].beats);
           const staged = stagePage(
             p,
-            cue.text,
             beats,
             b.pages[0].id,
-            priorCast
+            priorCast,
+            board?.[i].environment?.trim()
           );
           priorCast =
             staged.visualBeats.findLast((b) => b.view !== 'detail')?.file ??

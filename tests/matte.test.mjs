@@ -69,14 +69,22 @@ test('ready art produces real prompt files only for jobs whose reference is avai
       }
     ]
   };
+  book.artReferences = ['cast-sheet'];
+  book.sceneryReferences = ['empty-set'];
   const batch = await artNext(dir, book, true);
+  assert.deepEqual(batch.jobs[0].call.arguments.reference_images, [
+    'cast-sheet'
+  ]);
+  assert.deepEqual(batch.jobs[1].call.arguments.reference_images, [
+    'empty-set'
+  ]);
   assert.deepEqual(
     batch.jobs.map((j) => j.asset),
     [master, floor]
   );
   const paths = batch.jobs.map((j) => j.call.arguments.prompt_file);
   assert.match(await fs.readFile(paths[0], 'utf8'), /magenta/);
-  assert.equal(await fs.readFile(paths[1], 'utf8'), 'Ground');
+  assert.match(await fs.readFile(paths[1], 'utf8'), /^Ground\n/);
   await fs.mkdir(path.dirname(path.join(dir, master)), { recursive: true });
   await fs.writeFile(path.join(dir, master), 'registered');
   assert.equal((await artNext(dir, book, true)).jobs[0].asset, result);

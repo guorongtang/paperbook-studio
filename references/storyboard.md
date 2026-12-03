@@ -8,6 +8,7 @@ For the paragraph `木梯第三格断了。小王子接住梯脚。点灯人低�
 {
   "pages": [{
     "page": "p1",
+    "environment": "黄昏的石砌庭院，远处的山脊和石板铺地。",
     "beats": [
       {"at":"木梯第三格","view":"detail","draw":"第三格从中间裂开，露出浅色木茬，两截仍连在梯框上。"},
       {"at":"小王子接住","view":"action","draw":"画完整的侧身纸偶。小王子肩头抵住梯框，双手抱住同一根梯脚。"},
@@ -17,7 +18,7 @@ For the paragraph `木梯第三格断了。小王子接住梯脚。点灯人低�
 }
 ```
 
-Supply one page per paragraph, in order, using IDs p1, p2 and so on. Each `at` quotes the beginning of its shot from the narration. Start the first shot at the start of the paragraph. `draw` describes the actual illustration. Choose `wide`, `action`, `detail` or `reaction` for framing. Use `hold: true` for a deliberate sustained image. Each beat creates a separately mounted print, its own image-generation brief, a cut and a camera setup. Generate each brief with `art-next` and register the result with `art-import`. Use the returned reference for consistent characters. For native image services returning JPEG, the cutout prompt reserves a solid magenta backing. `art-import` detects that backing, removes it including in cutout openings, and preserves the original canvas registration. Inspect translucent edges against the scene. An opaque drawing on an unrecognized backing returns `ART_MATTE`. For on-camera dialogue, register the mouth cels on the visible shot layer (for example, beat3) and use that layer ID as the dialogue actor.
+Supply one page per paragraph, in order, using IDs p1, p2 and so on. Describe the empty location, surfaces and light in the optional page-level `environment`. Cast sheets belong in `book.artReferences`, empty location references in `book.sceneryReferences`. Each `at` quotes the beginning of its shot from the narration. Start the first shot at the start of the paragraph. `draw` describes the actual illustration. Choose `wide`, `action`, `detail` or `reaction` for framing. Use `hold: true` for a deliberate sustained image. Each beat creates a separately mounted print, its own image-generation brief, a cut and a camera setup. Generate each brief with `art-next` and register the result with `art-import`. Use the returned reference for consistent characters. For native image services returning JPEG, the cutout prompt reserves a solid magenta backing. `art-import` detects that backing, removes it including in cutout openings, and preserves the original canvas registration. Inspect translucent edges against the scene. An opaque drawing on an unrecognized backing returns `ART_MATTE`. For on-camera dialogue, register the mouth cels on the visible shot layer (for example, beat3) and use that layer ID as the dialogue actor.
 
 The creation receipt lists each print and any estimated long holds to review before generating images.
 

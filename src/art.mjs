@@ -15,32 +15,42 @@ import { views } from './storyboard.mjs';
 import { cutoutMatte, removeBacking } from './matte.mjs';
 
 const cutoutRole = (role) => !['floor', 'studio', 'verso'].includes(role);
+const storyPiece = (role) => ['pose', 'insert'].includes(role);
+const paperStyle =
+  'Hand-cut illustrated paper, inked contours, matte pigment and fine paper grain.';
+const legacyPagePrompt =
+  /^Hand-cut illustrated paper for a real hinged pop-up book, inked contours, printed matte pigment and fine paper grain\. Match the paper style and keep recurring subjects consistent with supplied references\. Page context: [^\n]*\n/;
 const backingDirection =
   'Delivery backing for this generation: paint the silhouette on one solid vivid magenta (#ff00ff) key field extending to every edge. The importer creates transparency from this field. Use this reserved colour only outside the piece and in openings. Keep the field untextured and shadowless.';
 
-export function stagePage(page, story, beats, firstPageId, priorCast) {
+export function stagePage(page, beats, firstPageId, priorCast, environment) {
   const dir = 'art/' + page.id + '/';
-  const primer =
-    'Hand-cut illustrated paper for a real hinged pop-up book, inked contours, printed matte pigment and fine paper grain. Match the paper style and keep recurring subjects consistent with supplied references. Page context: ' +
-    story;
+  const location =
+    environment ||
+    'Use the setting implied by this opening shot to choose scenery materials and distant terrain: ' +
+      beats[0].draw;
   const job = (name, role, instruction, ratio, reference) => ({
     file: dir + name + '.png',
     role,
     ratio,
     reference,
-    prompt: primer + '\n' + instruction
+    prompt:
+      paperStyle +
+      '\n' +
+      (!storyPiece(role) && role !== 'studio' ? location + '\n' : '') +
+      instruction
   });
   const assets = [
     job(
       'setting',
       'backdrop',
-      'One low, distant panorama for a folded paper skyline. Fill the entire width and bottom edge with continuous scenery. Reserve the plain key colour above its irregular upper contour. View straight on. Omit postcard borders, cast, lettering and the book itself.',
+      'One low, distant panorama for a folded paper skyline. Fill the entire width and bottom edge with continuous scenery. Reserve the plain key colour above its irregular upper contour. View straight on. Empty scenery only, behind the separately mounted cast. Leave out people, creatures, story props, lettering and the book itself.',
       '16:9'
     ),
     job(
       'ground',
       'floor',
-      'An overhead printed ground texture matching this scene, filling the rectangular image corner to corner so it can be printed across an entire spread. Even light and small-scale ground details throughout. Exclude isolated grass cutouts, a separate background, people, perspective and page folds.',
+      'An overhead printed ground texture matching this scene, filling the rectangular image corner to corner so it can be printed across an entire spread. Even light and small-scale ground details throughout. Show only the surface material and printed texture. Exclude isolated objects, typography, text, figures, perspective and page folds.',
       '16:9'
     )
   ];
@@ -108,7 +118,7 @@ export function stagePage(page, story, beats, firstPageId, priorCast) {
     const verso = job(
       'verso',
       'verso',
-      'Design an opaque, full-bleed chapter endpaper to print on the reverse of the turning leaf. Feature one recognizable story object as an engraved motif, with restrained border details. A single flat print seen straight on, without lettering, perspective, cast or book mockup.',
+      'Design an opaque, full-bleed chapter endpaper to print on the reverse of the turning leaf. Feature a recurring environmental motif in engraved linework, with restrained border details. A single flat print seen straight on, without lettering, perspective, cast or book mockup.',
       '1:1'
     );
     assets.push(verso);
@@ -147,16 +157,23 @@ export async function artNext(dir, book, allReady = false) {
       continue;
     }
     const prompt = inside(dir, '.paperbook/prompts/' + asset.file + '.txt');
+    const plate = ['floor', 'backdrop', 'studio', 'verso'].includes(asset.role);
+    const basePrompt = asset.prompt.replace(
+      legacyPagePrompt,
+      paperStyle + '\n'
+    );
+    const direction = plate
+      ? '\nThis is a separate scenic print. Keep all characters and lettering off the print.'
+      : '';
     await atomic(
       prompt,
-      cutoutRole(asset.role)
-        ? asset.prompt + '\n' + backingDirection
-        : asset.prompt
+      basePrompt +
+        direction +
+        (cutoutRole(asset.role) ? '\n' + backingDirection : '')
     );
+    const references = plate ? book.sceneryReferences : book.artReferences;
     const refs = [
-      ...new Set(
-        [...(book.artReferences ?? []), ids[asset.reference]].filter(Boolean)
-      )
+      ...new Set([...(references ?? []), ids[asset.reference]].filter(Boolean))
     ];
     const beat = visualBeats.get(asset.file);
     const job = {

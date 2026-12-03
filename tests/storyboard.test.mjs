@@ -39,7 +39,7 @@ test('authored visual beats require ordered literal quotes on the correct page',
   ];
   assert.deepEqual(
     readBoard({ pages: [{ page: 'p1', beats }] }, [{ page: 'p1' }]),
-    [beats]
+    [{ page: 'p1', beats }]
   );
   assert.equal(planBeats('p1', story, 'zh', beats)[1].hold, true);
   const invalid = { code: 'STORYBOARD_SPEC' };
