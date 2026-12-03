@@ -8,6 +8,12 @@
 
 下一轮可以直接说「打开《国王说，要有耐心》的中文正片」「把这篇故事做成中文立体纸书，有音乐和动作音效」或「定位 2 分 43 秒的画稿，改完给我看这段」。第一次播放按需下载并校验文件。
 
+## 《小王子·寄给明天的星光》
+
+木梯在点灯人脚下断了。小王子扶住梯脚，点灯人重新爬上去，划亮最后一根火柴。这部取材自圣埃克苏佩里《小王子》的短片由 Cola Auto 使用通用纸书舞台制作，经校片后导出。[中文正片 · 55 秒 · 1080p，含声音和中文字幕](https://github.com/guorongtang/paperbook-studio/releases/download/v1.4.0/starlight-zh.mp4)
+
+<img src="examples/starlight/page-turn-and-lamplight.gif" width="640" alt="书页绕脊翻过，柏树和人物从新页立起。点灯人从低处踩上高一格，镜头推近到火柴，灯亮后拉开。">
+
 ## 《国王说，要有耐心》
 
 五分钟正片使用定制舞台和逐镜调度。配套的 35.6 秒双页工程把「城堡撑伞、收景翻页、过桥」做成了通用 `book` 格式。可以换整姿、改台词、选横竖构图，画稿和录音来自同一部同人片。[通用版横屏样片](https://github.com/guorongtang/paperbook-studio/releases/download/v1.2.0/patience-spread-zh-wide.mp4) · [通用版竖屏样片](https://github.com/guorongtang/paperbook-studio/releases/download/v1.2.0/patience-spread-zh-portrait.mp4) · [构图与音轨规格](examples/patience/spread.json)
