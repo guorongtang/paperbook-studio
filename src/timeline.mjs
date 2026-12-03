@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { alignedBeatFrames } from './storyboard.mjs';
 import { audioNext, readyNativeFiles } from './cola-audio.mjs';
 import { inside, readJSON, exists, run, saveJSON, fileHash } from './io.mjs';
 
@@ -190,6 +191,41 @@ export async function compile(dir, lang, guide) {
     const anchored = score.anchors || {};
     const cues = [];
     unique(score.cues || [], 'cues');
+    const timing = score.visualTiming;
+    const placeDrawings = (at, length) => {
+      for (const [event, fraction] of Object.entries(timing.fractions)) {
+        if (
+          !Object.hasOwn(events, event) ||
+          !Number.isFinite(fraction) ||
+          fraction < 0 ||
+          fraction >= 1
+        )
+          throw Error('Invalid visual timing for ' + event);
+        if (!Object.hasOwn(score.events ?? {}, event))
+          events[event] = at + Math.floor(length * fraction);
+      }
+    };
+    if (timing) {
+      const voice = score.cues?.find(
+        (c) => c.id === timing.cue && speech.has(c.kind)
+      );
+      if (!voice || !timing.fractions || typeof timing.fractions !== 'object')
+        throw Error(
+          'Visual timing needs a narration cue and event fractions on ' + src.id
+        );
+      if (guide) {
+        const turn =
+          score.turnFrames ??
+          score.pictureGuide?.turn ??
+          (i + 1 < b.pages.length
+            ? 54
+            : score.cues.some((c) => c.relative === 'turn')
+              ? 30
+              : 0);
+        const at = voice.frame ?? 0;
+        placeDrawings(at, Math.max(1, guide.frames - turn - at - 5));
+      }
+    }
     let voiceEnd = 0,
       body = Math.max(40, frames(score.minFrames ?? 60, src.id));
     for (const cue of [...(score.cues || [])].sort(
@@ -254,6 +290,7 @@ export async function compile(dir, lang, guide) {
         if (at < voiceEnd) throw Error('Overlapping voices: ' + cue.id);
         voiceEnd = at + length;
         out.mouth = info.mouth.slice(trim, trim + length);
+        if (timing?.cue === cue.id) placeDrawings(at, length);
         if (cue.alignment) {
           const aligned = await readJSON(inside(dir, cue.alignment)),
             words = aligned.words;
@@ -268,6 +305,19 @@ export async function compile(dir, lang, guide) {
             )
           )
             throw Error('Invalid word alignment: ' + cue.id);
+          if (timing?.cue === cue.id) {
+            const measured = alignedBeatFrames(
+              src.visualBeats ?? [],
+              out,
+              words
+            );
+            for (const [event, frame] of Object.entries(measured))
+              if (
+                Object.hasOwn(timing.fractions, event) &&
+                !Object.hasOwn(score.events ?? {}, event)
+              )
+                events[event] = frame;
+          }
           for (const [event, anchor] of Object.entries(anchored)) {
             if (anchor.cue !== cue.id) continue;
             const word = words[anchor.index];
@@ -313,6 +363,19 @@ export async function compile(dir, lang, guide) {
       )
         body = Math.max(body, at + length + 5);
       cues.push(out);
+    }
+    let lastDrawing = -1;
+    for (const beat of src.visualBeats ?? []) {
+      const frame = events[beat.event];
+      if (!Number.isInteger(frame) || frame <= lastDrawing)
+        throw Object.assign(
+          Error('Visual beats must be visible in story order: ' + beat.event),
+          {
+            code: 'VISUAL_TIMING',
+            location: { page: src.id, event: beat.event }
+          }
+        );
+      lastDrawing = frame;
     }
     for (const v of Object.values(events)) body = Math.max(body, v + 6);
     const hasNext = i + 1 < b.pages.length;
@@ -420,6 +483,13 @@ export function locate(timeline, frame) {
     page: p.id,
     local,
     turning: Boolean(p.nextPrint) && local >= p.body,
+    ...(p.visualBeats
+      ? {
+          visualBeat: p.visualBeats
+            .filter((beat) => local >= p.events[beat.event])
+            .at(-1)
+        }
+      : {}),
     art: p.layers.map((l) => ({ id: l.id, files: layerFiles(l) })),
     active: p.cues
       .filter((c) => local >= c.at && local < c.at + c.length)

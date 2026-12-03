@@ -1,6 +1,7 @@
 import { compile } from './timeline.mjs';
 import { renderSession } from './browser.mjs';
-import { saveJSON } from './io.mjs';
+import { visualCoverage } from './visual-coverage.mjs';
+import { saveJSON, fileHash, inside } from './io.mjs';
 
 export async function audit(dir, lang, first, end, destination, ratio) {
   const time = await compile(dir, lang);
@@ -40,6 +41,21 @@ export async function audit(dir, lang, first, end, destination, ratio) {
     worst = Math.max(worst, end - prior);
     for (let f = first; f < end; f += 90)
       issues.push(...(await session.auditFrames(f, Math.min(end, f + 90))));
+    const coverage = [];
+    const identities = new Map();
+    for (const page of time.pages ?? []) {
+      if (page.start >= end || page.start + page.body <= first) continue;
+      for (const layer of page.layers) {
+        for (const file of [
+          layer.file,
+          ...(layer.poses ?? []).map((p) => p.file)
+        ]) {
+          if (!identities.has(file))
+            identities.set(file, await fileHash(inside(dir, file)));
+        }
+      }
+      coverage.push(visualCoverage(page, first, end, identities));
+    }
     const report = {
       language: lang,
       first,
@@ -47,6 +63,7 @@ export async function audit(dir, lang, first, end, destination, ratio) {
       framesInspected: end - first,
       geometryFindings: issues,
       anchoredFoley: events,
+      visualCoverage: coverage,
       maxVoiceGapSeconds: voice.length ? worst / 30 : null,
       checks:
         time.kind === 'book'
@@ -62,7 +79,14 @@ export async function audit(dir, lang, first, end, destination, ratio) {
     };
     if (destination) await saveJSON(destination, report);
     return destination
-      ? { report: destination, frames: end - first, findings: issues.length }
+      ? {
+          report: destination,
+          frames: end - first,
+          findings: issues.length,
+          longVisualHolds: coverage
+            .flatMap((p) => p.longHolds)
+            .filter((h) => !h.intentional).length
+        }
       : report;
   } finally {
     await session.close();

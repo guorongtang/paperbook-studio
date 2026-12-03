@@ -18,6 +18,7 @@ import { exampleAsset, cloneExample, cloneSpread } from '../src/release.mjs';
 import { createBook, revise } from '../src/author.mjs';
 import { compile, locate } from '../src/timeline.mjs';
 import { audit } from '../src/audit.mjs';
+import { visualCoverage } from '../src/visual-coverage.mjs';
 import { record, seedCredential } from '../src/seed.mjs';
 import { exportFilm, verify } from '../src/export.mjs';
 import { artNext, artImport } from '../src/art.mjs';
@@ -40,6 +41,7 @@ const keys = [
   'out',
   'lang',
   'story',
+  'storyboard',
   'spec',
   'title',
   'at',
@@ -60,7 +62,7 @@ const help = {
     setup: 'Install locked renderer dependencies in the skill directory',
     example:
       'example patience --kind zh|en|preview|spread-wide|spread-portrait [--open]; use --kind project --out new-directory for an editable copy; --kind spread for the two-page generic book',
-    new: '--out new-project --story story.txt [--ratio 16:9|9:16|4:5] [--lang zh] [--layout staged] [--audio cola|direct] [--voice speaker-id] OR --spec path/to/book.json',
+    new: '--out new-project --story story.txt [--ratio 16:9|9:16|4:5] [--lang zh] [--storyboard beats.json] [--layout staged|bare] [--audio cola|direct] [--voice speaker-id] OR --spec path/to/book.json',
     'art-next': '--project book — next staged artwork brief and image call',
     'art-import':
       '--project book --asset registered.png --with saved-image [--file-id cloudFileId]',
@@ -232,7 +234,28 @@ async function main() {
     const file = await exampleAsset(name, o.kind || lang);
     return o.open ? open(file) : { file };
   }
-  if (cmd === 'new') return { project: await createBook(need('out'), o) };
+  if (cmd === 'new') {
+    const project = await createBook(need('out'), o);
+    if (!o.story || o.layout === 'bare') return { project };
+    const book = await readJSON(path.join(project, 'book.json'));
+    return {
+      project,
+      storyboard: book.pages.map((page, i) => {
+        const cue = book.editions[lang][i].cues[0];
+        const seconds = cue.colaAudio?.duration_hint ?? cue.seed.durationHint;
+        const body = cue.frame + seconds * book.fps;
+        const coverage = visualCoverage({ ...page, start: 0, body }, 0, body);
+        return {
+          page: page.id,
+          beats: page.visualBeats,
+          estimatedLongHolds: coverage.longHolds.filter(
+            (hold) => !hold.intentional
+          )
+        };
+      }),
+      next: 'Review the quoted story moments, then generate each registered drawing with art-next and art-import.'
+    };
+  }
   if (cmd === 'play') {
     const file = path.resolve(need('file'));
     await fs.access(file);

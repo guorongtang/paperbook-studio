@@ -20,7 +20,7 @@
 
 有 `gen_audio` 的 Cola 可以用 Seed Audio 1.5 录角色表演、按参考视频配声、给视频配另一种语言的声音或分离已有音轨。工具会把当前一步的参数交给 Cola，通过任务号恢复进度。原生能力随宿主版本和账号开放。[Cola 接入进度](https://github.com/marswaveai/cola/pull/7058) · [原生录音用法](references/cola-audio.md)
 
-把一页一段的文字交给 Cola，指定「先中文，人物动作使用整姿画稿，拟音对准接触帧」。默认生成 16:9 横屏。需要竖屏或 4:5 时，在创建或导出时指定画幅。创建时用 `new --story story.txt --layout staged --audio cola --out my-book`。Cola 按 `art-next` 逐件准备整姿、远景、地面纹理、共用工作室背景和下一页的背面插画，再按 `audio-next` 完成表演轨。你可以点名账号里的音色，或交给它已经录好的声音。
+把一页一段的文字交给 Cola，指定「先中文，人物动作使用整姿画稿，拟音对准接触帧」。默认生成 16:9 横屏。需要竖屏或 4:5 时，在创建或导出时指定画幅。Cola 先写每个镜头从哪句开始、要画出什么，再用 `new --story story.txt --storyboard beats.json --audio cola --out my-book` 创建工程。程序给每个镜头登记独立画稿和出场事件。例如木梯断裂可以画梯级特写，下一张画小王子双手接住梯子的完整姿势。只有文稿时，程序也会按原文分镜。Cola 用 `art-next` 逐件生图，用 `audio-next` 完成表演轨。详见[分镜格式](references/storyboard.md)。你可以点名账号里的音色，或交给它已经录好的声音。
 
 通用书体用包边硬封、书脊、书签和随页数变化的纸叠。人物先收，布景随后折平。双面印刷的书页绕脊弯起，背面的插画落成下一跨页的左页，下一组布景和人物依次立起。竖屏镜头跟随书脊和折页，横屏镜头交代整本书。最后一页停在结尾画面。
 
@@ -51,6 +51,8 @@ node scripts/paperbook.mjs play --file landing.mp4
 
 ```sh
 node scripts/paperbook.mjs new --story story.txt --out new-book --lang zh
+# Generate and register the artwork returned by art-next before rendering.
+node scripts/paperbook.mjs art-next --project new-book
 node scripts/paperbook.mjs record --project new-book --lang zh
 node scripts/paperbook.mjs render --project new-book --lang zh --out story.mp4
 ```

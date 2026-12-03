@@ -257,6 +257,7 @@ test('native onboarding uses the requested speaker, direct recording remains ava
     story,
     lang: 'zh',
     audio: 'cola',
+    layout: 'bare',
     voice: 'selected-voice'
   });
   const book = JSON.parse(
@@ -294,9 +295,9 @@ test('staged story issues drawable assets and accepts a registered transparent p
   const book = JSON.parse(
     await fs.readFile(path.join(out, 'book.json'), 'utf8')
   );
-  assert.equal(book.pages[0].layers[0].poses[0].event, 'act');
+  assert.equal(book.pages[0].layers[0].hide, 'beat2');
   assert.equal((await artNext(out, book)).call.name, 'gen_image');
-  const first = 'art/p1/before.png',
+  const first = 'art/p1/beat1.png',
     source = path.join(dir, 'src.png');
   await run('ffmpeg', [
     '-v',
@@ -330,7 +331,7 @@ test('staged story issues drawable assets and accepts a registered transparent p
   await artImport(out, book, 'art/p1/setting.png', source);
   await artImport(out, book, 'art/p1/ground.png', opaque);
   const after = await artNext(out, book);
-  assert.equal(after.asset, 'art/p1/after.png');
+  assert.equal(after.asset, 'art/p1/beat2.png');
   assert.deepEqual(after.call.arguments.reference_images, ['b'.repeat(32)]);
   await artImport(out, book, after.asset, source);
   const studio = await artNext(out, book);

@@ -11,6 +11,7 @@ import {
   fileHash
 } from './io.mjs';
 import { nativeJobs, readyNativeFiles } from './cola-audio.mjs';
+import { planBeats, readBoard } from './storyboard.mjs';
 import { stagePage } from './art.mjs';
 import { pageFiles } from './timeline.mjs';
 const cast = {
@@ -115,8 +116,10 @@ export function narration(id, text, lang, opts = {}) {
   };
 }
 export async function createBook(out, opts) {
-  if (opts.layout && opts.layout !== 'staged')
-    throw Error('Choose --layout staged');
+  if (opts.layout && !['staged', 'bare'].includes(opts.layout))
+    throw Error('Choose --layout staged or bare');
+  if (opts.storyboard && (!opts.story || opts.layout === 'bare'))
+    throw Error('Use --storyboard with a staged story');
   if (opts.audio && !['cola', 'direct'].includes(opts.audio))
     throw Error('Choose --audio cola or direct');
   if (opts.spec && (opts.audio || opts.voice || opts.layout))
@@ -201,10 +204,39 @@ export async function createBook(out, opts) {
         })),
         editions: { [lang]: pages }
       };
-      if (opts.layout === 'staged')
-        b.pages = b.pages.map((p, i) =>
-          stagePage(p, pages[i].cues[0].text, b.pages[0].id)
-        );
+      if (opts.layout !== 'bare') {
+        const board = opts.storyboard
+          ? readBoard(await readJSON(opts.storyboard), pages)
+          : undefined;
+        let priorCast;
+        b.pages = b.pages.map((p, i) => {
+          const score = pages[i],
+            cue = score.cues[0];
+          const beats = planBeats(p.id, cue.text, lang, board?.[i]);
+          const staged = stagePage(
+            p,
+            cue.text,
+            beats,
+            b.pages[0].id,
+            priorCast
+          );
+          priorCast =
+            staged.visualBeats.findLast((b) => b.view !== 'detail')?.file ??
+            priorCast;
+          const fractions = {};
+          const hint = cue.colaAudio?.duration_hint ?? cue.seed.durationHint;
+          for (const [j, beat] of beats.entries()) {
+            const event = staged.visualBeats[j].event;
+            if (j > 0) {
+              fractions[event] = beat.fraction;
+              staged.events[event] =
+                cue.frame + Math.round(hint * 30 * beat.fraction);
+            }
+          }
+          score.visualTiming = { cue: cue.id, fractions };
+          return staged;
+        });
+      }
     }
     b.ratio = opts.ratio ?? b.ratio ?? '16:9';
     if (!['16:9', '4:5', '9:16'].includes(b.ratio))

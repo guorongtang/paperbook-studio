@@ -11,10 +11,12 @@ import {
   saveJSON
 } from './io.mjs';
 
-export function stagePage(page, story, firstPageId = page.id) {
+import { views } from './storyboard.mjs';
+
+export function stagePage(page, story, beats, firstPageId, priorCast) {
   const dir = 'art/' + page.id + '/';
   const primer =
-    'Hand-cut illustrated paper for a real hinged pop-up book, inked contours, printed matte pigment and fine paper grain. Match supplied character and style references. Story beat: ' +
+    'Hand-cut illustrated paper for a real hinged pop-up book, inked contours, printed matte pigment and fine paper grain. Match the paper style and keep recurring subjects consistent with supplied references. Page context: ' +
     story;
   const job = (name, role, instruction, ratio, reference) => ({
     file: dir + name + '.png',
@@ -35,21 +37,52 @@ export function stagePage(page, story, firstPageId = page.id) {
       'floor',
       'Overhead printed ground texture matching this scene. Edge-to-edge terrain, even light, without people, perspective or page folds.',
       '16:9'
-    ),
-    job(
-      'before',
-      'pose',
-      'The entire character or interacting pair immediately before the main action. Include every visible hand and the whole prop in one cutout. Transparent background, isolated silhouette with a small clear margin and a flat mounting baseline.',
-      '1:1'
-    ),
-    job(
-      'after',
-      'pose',
-      'The same subject just after the main visible action, complete held prop and hands on one cutout. Preserve costume, face, print scale, footing and canvas registration of the before pose. Transparent background.',
-      '1:1',
-      dir + 'before.png'
     )
   ];
+  const events = {},
+    layers = [],
+    shots = [],
+    visualBeats = [];
+  let poseReference = priorCast;
+  for (const [i, beat] of beats.entries()) {
+    const id = 'beat' + (i + 1);
+    const asset = job(
+      id,
+      beat.view === 'detail' ? 'insert' : 'pose',
+      'Draw only this story moment: ' +
+        beat.at +
+        '\n' +
+        beat.draw +
+        '\nA single new die-cut illustration for this shot. Depict only what the line and drawing direction establish. Fit the entire silhouette inside the canvas. Keep recognizable characters, costume, props and screen direction consistent. Transparent exterior, clear margins, stable mounting edge, no lettering or printed panel border.',
+      '1:1',
+      poseReference
+    );
+    // Detail inserts can omit the cast; use the most recent character drawing
+    // as the reference for the next pose rather than a disembodied hand/prop.
+    if (beat.view !== 'detail') poseReference = asset.file;
+    assets.push(asset);
+    events[id] = 0;
+    const previous = layers.at(-1);
+    if (previous) previous.hide = id;
+    layers.push({
+      id,
+      file: asset.file,
+      height: 2.05,
+      x: 0.15,
+      z: 0.45,
+      show: id
+    });
+    shots.push({ event: id, subject: id, ...views[beat.view] });
+    visualBeats.push({
+      event: id,
+      at: beat.at,
+      draw: beat.draw,
+      view: beat.view,
+      file: asset.file,
+      ...(beat.hold ? { hold: true } : {})
+    });
+  }
+
   const studio = 'art/' + firstPageId + '/studio.png';
   const set = {
     backdrop: assets[0].file,
@@ -78,22 +111,11 @@ export function stagePage(page, story, firstPageId = page.id) {
   }
   return {
     ...page,
-    events: { arrive: 0, act: 36 },
-    layers: [
-      {
-        id: 'cast',
-        file: assets[2].file,
-        height: 2.05,
-        x: 0.15,
-        z: 0.45,
-        poses: [{ event: 'act', file: assets[3].file }]
-      }
-    ],
+    events,
+    layers,
     set,
-    shots: [
-      { event: 'arrive', subject: 'cast', span: 3.6, subjectWidth: 4.3 },
-      { event: 'act', subject: 'cast', span: 2.55, subjectWidth: 2.8 }
-    ],
+    shots,
+    visualBeats,
     artBriefs: assets
   };
 }
@@ -111,10 +133,14 @@ export async function artNext(dir, book) {
         [...(book.artReferences ?? []), ids[asset.reference]].filter(Boolean)
       )
     ];
+    const beat = book.pages
+      .flatMap((p) => p.visualBeats ?? [])
+      .find((b) => b.file === asset.file);
     return {
       asset: asset.file,
       role: asset.role,
       reference: asset.reference,
+      ...(beat ? { beat } : {}),
       call: {
         name: 'gen_image',
         arguments: {
