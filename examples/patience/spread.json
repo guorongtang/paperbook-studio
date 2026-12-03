@@ -98,6 +98,7 @@
       "palette": "lagoon",
       "set": {
         "floor": "patience/art/floor_castle.webp",
+        "verso": "patience/art/fold_gate_print.webp",
         "backdrop": "patience/art/castleline.webp",
         "backdropHeight": 2.65,
         "label": false,

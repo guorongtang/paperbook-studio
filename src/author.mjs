@@ -202,8 +202,13 @@ export async function createBook(out, opts) {
         editions: { [lang]: pages }
       };
       if (opts.layout === 'staged')
-        b.pages = b.pages.map((p, i) => stagePage(p, pages[i].cues[0].text));
+        b.pages = b.pages.map((p, i) =>
+          stagePage(p, pages[i].cues[0].text, b.pages[0].id)
+        );
     }
+    b.ratio = opts.ratio ?? b.ratio ?? '16:9';
+    if (!['16:9', '4:5', '9:16'].includes(b.ratio))
+      throw Error('Choose a ratio of 16:9, 4:5 or 9:16');
     await saveJSON(path.join(dir, 'book.json'), b);
   });
 }

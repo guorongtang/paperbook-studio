@@ -1,5 +1,15 @@
 import * as T from 'three';
 import {
+  cardstock,
+  bendLeaf,
+  makeBinding,
+  leafAngles,
+  printedLeaf,
+  hingeY,
+  leafWidth
+} from './binding.js';
+import { smooth as ease, turnPose } from './turn.js';
+import {
   paperLights,
   paperTextures,
   paperMaterial,
@@ -90,7 +100,7 @@ function label(text) {
   return new T.MeshBasicMaterial({ map });
 }
 const tabletop = box(scene, 0, -0.73, 0, 90, 0.7, 70, '#755446');
-if (timeline.pages.some((page) => page.set?.studio)) {
+{
   const canvas = document.createElement('canvas');
   canvas.width = 720;
   canvas.height = 300;
@@ -120,20 +130,7 @@ if (timeline.pages.some((page) => page.set?.studio)) {
   const tableMat = new T.MeshLambertMaterial({ map: tex });
   tabletop.material = tableMat;
 }
-box(scene, 0, -0.27, 0, 11.35, 0.22, 6.55, '#234f52');
-for (let n = 0; n < 5; n++)
-  for (const s of [-1, 1])
-    box(
-      scene,
-      s * 2.75,
-      -0.125 + n * 0.032,
-      0,
-      5.45,
-      0.031,
-      6.3 - n * 0.012,
-      n % 2 ? '#d3b882' : '#efe0b3'
-    );
-box(scene, 0, -0.08, 0, 0.095, 0.34, 6.32, '#a47a4c');
+const updateStacks = makeBinding(scene, material, box);
 const palettes = {
   lagoon: ['#c8d8c3', '#85a99b', '#468078', '#a7c3b4'],
   orchard: ['#e6d8b4', '#a8b892', '#658b72', '#c6bd8b'],
@@ -154,20 +151,39 @@ function art(file) {
     );
   return images.get(file);
 }
+// Measure the support line once on the master pose. All registered mouth and
+// action cels use this same offset, even when the silhouette of one cel changes.
+function supportLine(image) {
+  const canvas = document.createElement('canvas');
+  const height = 256,
+    width = Math.max(1, Math.round((height * image.width) / image.height));
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(image, 0, 0, width, height);
+  const { data } = ctx.getImageData(0, 0, width, height);
+  for (let y = height - 1; y >= 0; y--) {
+    let ink = 0;
+    for (let x = 0; x < width; x++)
+      if (data[4 * (y * width + x) + 3] >= 110 && ++ink >= Math.min(3, width))
+        return (y + 1) / height;
+  }
+  return 1;
+}
 const stages = [];
-for (const [index, page] of timeline.pages.entries()) {
+for (const page of timeline.pages) {
   const g = group(scene);
   g.visible = false;
   const p = palettes[page.palette] || palettes.lagoon;
-  const left = group(g, -0.025, 0.042, 0),
-    right = group(g, 0.025, 0.042, 0);
-  box(left, -2.715, -0.013, 0, 5.43, 0.026, 6.18, '#e9dab4');
-  box(right, 2.715, -0.013, 0, 5.43, 0.026, 6.18, '#ede0bd');
+  const left = group(g, 0, hingeY, 0),
+    right = group(g, 0, hingeY, 0);
+  cardstock(left, -1, material('#efe0bd'));
+  const stock = [cardstock(right, 1, material('#efe0bd'))];
   const mounts = [],
     archHinges = [];
   function mount(x, z) {
     const leaf = x < 0 ? left : right,
-      base = group(leaf, x, 0.015 + mounts.length * 0.003, z);
+      base = group(leaf, x, 0.009 + mounts.length * 0.0004, z);
     mounts.push(base);
     return base;
   }
@@ -201,29 +217,46 @@ for (const [index, page] of timeline.pages.entries()) {
     wall.position.set(0, 10, -19);
     g.add(wall);
   }
-  const nextFloor = timeline.pages[index + 1]?.set?.floor ?? page.nextFloor;
-  if (nextFloor) {
-    const exposed = await printHalf(nextFloor, 1, 5.4, 6.14);
-    exposed.rotation.x = -Math.PI / 2;
-    exposed.position.set(2.74, 0.018, 0);
-    g.add(exposed);
-    const reverse = await printHalf(nextFloor, -1, 5.4, 6.14);
-    reverse.rotation.x = -Math.PI / 2;
-    reverse.scale.x = -1;
-    reverse.position.set(2.715, -0.029, 0);
-    right.add(reverse);
+  const next = page.nextPrint;
+  const underneath = group(g, 0, hingeY - 0.011, 0);
+  if (next) {
+    await printedLeaf(
+      underneath,
+      1,
+      next.floor,
+      false,
+      false,
+      art,
+      palettes[next.palette]?.[0]
+    );
+    stock.push(
+      await printedLeaf(
+        right,
+        -1,
+        next.verso || next.floor,
+        Boolean(next.verso),
+        true,
+        art,
+        palettes[next.palette]?.[0]
+      )
+    );
   }
   for (const side of [-1, 1]) {
-    if (page.set?.floor) {
-      const panel = await printHalf(page.set.floor, side, 5.4, 6.14);
-      (side < 0 ? left : right).add(panel);
-      panel.rotation.x = -Math.PI / 2;
-      panel.position.set(side * 2.715, 0.008, 0);
-    }
+    const verso = side < 0 && page.set?.verso;
+    const face = await printedLeaf(
+      side < 0 ? left : right,
+      side,
+      verso || page.set?.floor,
+      Boolean(verso),
+      false,
+      art,
+      p[0]
+    );
+    if (side > 0) stock.push(face);
     if (page.set?.backdrop) {
       const height = page.set.backdropHeight ?? 2.7;
-      const panel = await printHalf(page.set.backdrop, side, 5.34, height);
-      mount(side * 2.69, -2.78).add(panel);
+      const panel = await printHalf(page.set.backdrop, side, leafWidth, height);
+      mount((side * leafWidth) / 2, -2.78).add(panel);
       panel.position.y = height / 2;
       panel.castShadow = true;
     }
@@ -289,8 +322,8 @@ for (const [index, page] of timeline.pages.entries()) {
             0.43 +
               (band ? 0.72 : 1.35) *
                 (0.55 +
-                  0.35 * Math.sin(j * 1.43 + index * 0.81 + side) +
-                  0.27 * Math.cos(j * 0.79 - index))
+                  0.35 * Math.sin(j * 1.43 + page.spreadIndex * 0.81 + side) +
+                  0.27 * Math.cos(j * 0.79 - page.spreadIndex))
           ]);
         points.push([2.58, 0]);
         cut(base, points, p[band + 1], 0, 0, 0);
@@ -308,6 +341,7 @@ for (const [index, page] of timeline.pages.entries()) {
   for (const layer of page.layers) {
     const base = mount(layer.x || 0, layer.z || 0),
       variants = new Map();
+    const baseline = layer.baseline ?? supportLine(await art(layer.file));
     for (const file of new Set([
       layer.file,
       ...(layer.mouths || []),
@@ -321,19 +355,26 @@ for (const [index, page] of timeline.pages.entries()) {
         contact: 0.1,
         maxPx: 850
       });
+      card.position.y -= (1 - baseline) * layer.height;
       card.visible = false;
       base.add(card);
       variants.set(file, card);
     }
+    base.userData.actor = true;
     actors.push({ layer, base, variants });
   }
-  stages.push({ page, g, left, right, mounts, actors, archHinges });
+  stages.push({
+    page,
+    g,
+    left,
+    right,
+    underneath,
+    bend: bendLeaf(stock),
+    mounts,
+    actors,
+    archHinges
+  });
 }
-const clamp = (v) => Math.min(1, Math.max(0, v)),
-  ease = (v) => {
-    v = clamp(v);
-    return v * v * (3 - 2 * v);
-  };
 window.frameAt = function (seconds, inspect = false) {
   const f = Math.min(
     timeline.frames - 1,
@@ -345,14 +386,18 @@ window.frameAt = function (seconds, inspect = false) {
     j = f - p.start;
   for (const t of stages) t.g.visible = t === s;
   scene.fog.density = p.set?.studio ? 0.006 : 0.028;
-  const opening = ease(j / 16),
-    turn = clamp((j - p.body) / p.turn);
-  const fold = opening * (1 - ease(turn / 0.4)),
-    sweep = ease((turn - 0.4) / 0.6);
-  s.right.rotation.z = sweep * Math.PI * 0.997;
+  const { cast, set: fold, sweep, pull, follow, landing } = turnPose(p, j);
+  const angles = leafAngles(p.spreadIndex, p.spreadCount, sweep);
+  updateStacks(angles.stack);
+  s.bend(sweep);
+  s.left.rotation.z = angles.left;
+  s.right.rotation.z = angles.right;
+  s.underneath.rotation.z = angles.uncovered;
+  s.underneath.visible = sweep > 0;
   for (const m of s.mounts) {
-    m.rotation.x = (m.position.z < 0 ? 1 : -1) * (1 - fold) * Math.PI * 0.493;
-    m.visible = fold > 0.016;
+    const rise = m.userData.actor ? cast : fold;
+    m.rotation.x = (m.position.z < 0 ? 1 : -1) * (1 - rise) * Math.PI * 0.495;
+    m.visible = rise > 0.012;
   }
   for (const { base, event } of s.archHinges) {
     const dt = j - p.events[event];
@@ -362,7 +407,7 @@ window.frameAt = function (seconds, inspect = false) {
   }
   for (const { layer, base, variants } of s.actors) {
     base.visible =
-      fold > 0.016 &&
+      cast > 0.012 &&
       (layer.show === undefined || j >= p.events[layer.show]) &&
       (layer.hide === undefined || j < p.events[layer.hide]);
     const pos = layer.x ?? 0;
@@ -397,57 +442,53 @@ window.frameAt = function (seconds, inspect = false) {
         0.035 + fold * ((layer.lift ?? 0) + (1 - dip) * (layer.drop ?? 0));
   }
   const macro = p.camera === 'close',
-    travel = ease(j / p.body),
-    pull = Math.max(1 - opening, ease(turn / 0.38));
-  const distance = T.MathUtils.lerp(macro ? 6.3 : 10.1, 12.4, pull);
-  camera.position.set(
-    (macro ? 0.65 : 1.25) - travel * 0.75,
-    2.6 + pull * 3.15 + (macro ? 0 : 0.48),
-    distance
-  );
-  camera.lookAt(0, 1.02 + fold * 0.22, -0.12);
-  // Frame the printed subject in both dimensions. During a turn, ease out to the entire binding.
+    aspect = camera.aspect;
+  const target = new T.Vector3(0, hingeY + 1.16, -0.12);
   const shot = p.shots?.filter((k) => j >= p.events[k.event]).at(-1);
+  let distance, direction;
+  const tanHalf = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
   if (shot) {
     const actor = s.actors.find((a) => a.layer.id === shot.subject);
-    const base = actor.base.position,
-      height = actor.layer.height;
-    const target = new T.Vector3(
-      base.x + (shot.x ?? 0),
-      base.y + height * (shot.focusY ?? 0.55),
-      base.z
+    actor.base.getWorldPosition(target);
+    target.x += shot.x ?? 0;
+    target.y += actor.layer.height * (shot.focusY ?? 0.55);
+    distance = Math.max(shot.span, shot.subjectWidth / aspect) / (2 * tanHalf);
+    direction = new T.Vector3(0.055, 0.16, 1);
+  } else {
+    distance =
+      (macro ? 6.5 : 10.3) * Math.max(1, (macro ? 1.12 : 1.55) / aspect);
+    direction = new T.Vector3(
+      (1.0 - ease(j / p.body) * 0.75) / distance,
+      0.19,
+      1
     );
-    const span = Math.max(shot.span, shot.subjectWidth / camera.aspect);
-    const dist = span / (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)));
-    const close = target
-      .clone()
-      .add(new T.Vector3(0.055, 0.16, 1).normalize().multiplyScalar(dist));
-    const neutral = new T.Vector3(0, 1.05, 0);
-    const far = neutral
-      .clone()
-      .add(
-        new T.Vector3(0.075, 0.56, 1)
-          .normalize()
-          .multiplyScalar(
-            Math.max(7.4, 12.5 / camera.aspect) /
-              (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)))
-          )
-      );
-    camera.position.copy(close.lerp(far, pull));
-    camera.lookAt(target.lerp(neutral, pull));
-  } else if (camera.aspect < 16 / 9) {
-    const center = new T.Vector3(0, 1.02 + fold * 0.22, -0.12);
-    const fit = macro ? 1.12 : 1.55;
-    camera.position
-      .sub(center)
-      .multiplyScalar(Math.max(1, fit / camera.aspect))
-      .add(center);
-    camera.lookAt(center);
   }
+  const close = target.clone().addScaledVector(direction.normalize(), distance);
+  // In portrait follow the lifted leaf at the gutter. Forcing the entire spread
+  // inside a narrow frame would make the paper mechanism disappear into the room.
+  const arc = Math.sin(Math.PI * sweep);
+  const narrow = Math.max(0, Math.min(1, (1.5 - aspect) / 0.8));
+  const bindingTarget = new T.Vector3(
+    0.12 +
+      Math.cos(Math.PI * sweep) * arc * 0.85 +
+      narrow * (target.x * follow * 0.78 - 1.35 * landing),
+    hingeY + 0.65 + arc * 1.6,
+    -0.1
+  );
+  const span = Math.max(7.0 + arc * 0.9, Math.min(14.55 / aspect, 8.25));
+  const bindingCamera = bindingTarget
+    .clone()
+    .addScaledVector(
+      new T.Vector3(0.12 - arc * 0.09, 0.83 - arc * 0.28, 1).normalize(),
+      span / (2 * tanHalf)
+    );
+  camera.position.copy(close.lerp(bindingCamera, pull));
+  camera.lookAt(target.lerp(bindingTarget, pull));
   if (inspect) {
     scene.updateMatrixWorld(true);
     const failures = [];
-    if (sweep > 0 && fold > 0.018) failures.push('turn before collapse');
+    if (sweep > 0 && (cast > 0 || fold > 0))
+      failures.push('turn before collapse');
     if (fold > 0.99)
       for (const { layer, base } of s.actors) {
         if (!base.visible) continue;

@@ -22,16 +22,16 @@
       "sha256": "a938521f8d8c89d5097511043f9b0eee17be2ed6287d5db3d99542c9df11463b"
     },
     "spread-wide": {
-      "tag": "v1.1.0",
+      "tag": "v1.2.0",
       "name": "patience-spread-zh-wide.mp4",
-      "bytes": 6290598,
-      "sha256": "847cd9a1aafbbd1ec24fbf2204a4a5b4b7a7e4879dd98fe7ab63c73809c742b9"
+      "bytes": 7511421,
+      "sha256": "a7dcfef36e1c3eedb34d5dfe647acde6c1f96c1cd0212236cf354d55ddb07656"
     },
     "spread-portrait": {
-      "tag": "v1.1.0",
+      "tag": "v1.2.0",
       "name": "patience-spread-zh-portrait.mp4",
-      "bytes": 5709870,
-      "sha256": "bb549a023cae723761afdecfbb189098a4f70cda44f9118fe5f98a5d8490dae2"
+      "bytes": 7040256,
+      "sha256": "055afccbdd525e567bb14177c89edb928fc50724a44fc7ed5d09db85dacb0d2c"
     }
   }
 }

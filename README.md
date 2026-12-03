@@ -10,7 +10,7 @@
 
 ## 《国王说，要有耐心》
 
-五分钟正片使用定制舞台和逐镜调度。配套的 35.6 秒双页工程把「城堡撑伞、收景翻页、过桥」做成了通用 `book` 格式。可以换整姿、改台词、选横竖构图，画稿和录音来自同一部同人片。[通用版横屏样片](https://github.com/guorongtang/paperbook-studio/releases/download/v1.1.0/patience-spread-zh-wide.mp4) · [通用版竖屏样片](https://github.com/guorongtang/paperbook-studio/releases/download/v1.1.0/patience-spread-zh-portrait.mp4) · [构图与音轨规格](examples/patience/spread.json)
+五分钟正片使用定制舞台和逐镜调度。配套的 35.6 秒双页工程把「城堡撑伞、收景翻页、过桥」做成了通用 `book` 格式。可以换整姿、改台词、选横竖构图，画稿和录音来自同一部同人片。[通用版横屏样片](https://github.com/guorongtang/paperbook-studio/releases/download/v1.2.0/patience-spread-zh-wide.mp4) · [通用版竖屏样片](https://github.com/guorongtang/paperbook-studio/releases/download/v1.2.0/patience-spread-zh-portrait.mp4) · [构图与音轨规格](examples/patience/spread.json)
 
 [中文正片 · 5 分钟](https://github.com/guorongtang/paperbook-studio/releases/download/v1.0.0/patience-zh.mp4) · [English feature · 5 minutes](https://github.com/guorongtang/paperbook-studio/releases/download/v1.0.0/patience-en.mp4) · [中文节选 · 25 秒](https://github.com/guorongtang/paperbook-studio/releases/download/v1.0.0/patience-preview.mp4) · [可编辑工程](https://github.com/guorongtang/paperbook-studio/releases/download/v1.0.0/patience-project.tar.gz)
 
@@ -20,13 +20,15 @@
 
 有 `gen_audio` 的 Cola 可以用 Seed Audio 1.5 录角色表演、按参考视频配声、给视频配另一种语言的声音或分离已有音轨。工具会把当前一步的参数交给 Cola，通过任务号恢复进度。原生能力随宿主版本和账号开放。[Cola 接入进度](https://github.com/marswaveai/cola/pull/7058) · [原生录音用法](references/cola-audio.md)
 
-把一页一段的文字交给 Cola，指定「先中文，人物动作使用整姿画稿，拟音对准接触帧」。创建时用 `new --story story.txt --layout staged --audio cola --out my-book`。Cola 按 `art-next` 逐件准备前后姿态、远景和地面纹理，再按 `audio-next` 完成表演轨。你可以点名账号里的音色，或交给它已经录好的声音。
+把一页一段的文字交给 Cola，指定「先中文，人物动作使用整姿画稿，拟音对准接触帧」。默认生成 16:9 横屏。需要竖屏或 4:5 时，在创建或导出时指定画幅。创建时用 `new --story story.txt --layout staged --audio cola --out my-book`。Cola 按 `art-next` 逐件准备整姿、远景、地面纹理、共用工作室背景和下一页的背面插画，再按 `audio-next` 完成表演轨。你可以点名账号里的音色，或交给它已经录好的声音。
+
+通用书体用包边硬封、书脊、书签和随页数变化的纸叠。人物先收，布景随后折平。双面印刷的书页绕脊弯起，背面的插画落成下一跨页的左页，下一组布景和人物依次立起。竖屏镜头跟随书脊和折页，横屏镜头交代整本书。最后一页停在结尾画面。
 
 复现《国王》双页时，安装依赖后执行：
 
 ```sh
 node scripts/paperbook.mjs example patience --kind spread --out my-spread
-node scripts/paperbook.mjs render --project my-spread --width 1280 --ratio 16:9 --profile web --deep --out wide.mp4
+node scripts/paperbook.mjs render --project my-spread --width 1280 --profile web --deep --out wide.mp4
 node scripts/paperbook.mjs render --project my-spread --width 720 --ratio 9:16 --profile web --deep --out portrait.mp4
 ```
 

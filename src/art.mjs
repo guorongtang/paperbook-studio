@@ -11,7 +11,7 @@ import {
   saveJSON
 } from './io.mjs';
 
-export function stagePage(page, story) {
+export function stagePage(page, story, firstPageId = page.id) {
   const dir = 'art/' + page.id + '/';
   const primer =
     'Hand-cut illustrated paper for a real hinged pop-up book, inked contours, printed matte pigment and fine paper grain. Match supplied character and style references. Story beat: ' +
@@ -50,6 +50,32 @@ export function stagePage(page, story) {
       dir + 'before.png'
     )
   ];
+  const studio = 'art/' + firstPageId + '/studio.png';
+  const set = {
+    backdrop: assets[0].file,
+    floor: assets[1].file,
+    studio,
+    label: false
+  };
+  if (page.id === firstPageId) {
+    assets.push(
+      job(
+        'studio',
+        'studio',
+        'One wide, softly lit workshop interior behind a tabletop theatre. Warm and subdued, out of focus, frontal view, opaque full bleed. Leave the lower half quiet. Omit tabletop, people, lettering, stage and book.',
+        '16:9'
+      )
+    );
+  } else {
+    const verso = job(
+      'verso',
+      'verso',
+      'Design an opaque, full-bleed chapter endpaper to print on the reverse of the turning leaf. Feature one recognizable story object as an engraved motif, with restrained border details. A single flat print seen straight on, without lettering, perspective, cast or book mockup.',
+      '1:1'
+    );
+    assets.push(verso);
+    set.verso = verso.file;
+  }
   return {
     ...page,
     events: { arrive: 0, act: 36 },
@@ -63,7 +89,7 @@ export function stagePage(page, story) {
         poses: [{ event: 'act', file: assets[3].file }]
       }
     ],
-    set: { backdrop: assets[0].file, floor: assets[1].file, label: false },
+    set,
     shots: [
       { event: 'arrive', subject: 'cast', span: 3.6, subjectWidth: 4.3 },
       { event: 'act', subject: 'cast', span: 2.55, subjectWidth: 2.8 }
@@ -117,7 +143,7 @@ export async function artImport(dir, book, file, source, cloudId) {
   );
   if (!stream || stream.width < 128 || stream.height < 128)
     throw Error('Supply an illustration at least 128 pixels on each side');
-  if (spec.role !== 'floor') {
+  if (!['floor', 'studio', 'verso'].includes(spec.role)) {
     const alpha = await run('ffmpeg', [
       '-v',
       'error',

@@ -242,8 +242,8 @@ export async function exportFilm(dir, lang, opt = {}) {
   const t = await compile(dir, lang),
     first = opt.first ?? 0,
     end = opt.end ?? t.frames,
-    width = opt.width ?? 1920,
-    ratio = opt.ratio ?? t.ratio ?? '16:9';
+    ratio = opt.ratio ?? t.ratio ?? '16:9',
+    width = opt.width ?? (ratio === '16:9' ? 1920 : 1080);
   if (
     !(
       Number.isInteger(first) &&
@@ -315,7 +315,11 @@ export async function exportFilm(dir, lang, opt = {}) {
         t.kind === 'book'
           ? [
               ...new Set(
-                [...pageFiles(p), t.pages[i + 1]?.set?.floor].filter(Boolean)
+                [
+                  ...pageFiles(p),
+                  p.nextPrint?.floor,
+                  p.nextPrint?.verso
+                ].filter(Boolean)
               )
             ]
           : frames.some((f) => f.phase)

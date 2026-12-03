@@ -80,6 +80,7 @@ export function pageFiles(page) {
     ...new Set(
       [
         page.set?.floor,
+        page.set?.verso,
         page.set?.studio,
         page.set?.backdrop,
         ...(page.layers ?? []).flatMap(layerFiles)
@@ -133,12 +134,18 @@ export async function compile(dir, lang, guide) {
     for (const l of layers) {
       if (!Number.isFinite(l.height) || l.height <= 0)
         throw Error('Invalid layer height: ' + l.id);
+      if (
+        l.baseline !== undefined &&
+        (!Number.isFinite(l.baseline) || l.baseline < 0 || l.baseline > 1)
+      )
+        throw Error('Invalid support baseline: ' + l.id);
       for (const f of layerFiles(l))
         if (!(await exists(inside(dir, f)))) throw Error('Missing art: ' + f);
       if (!l.file) throw Error('Missing layer file: ' + l.id);
     }
     for (const file of [
       src.set?.floor,
+      src.set?.verso,
       src.set?.studio,
       src.set?.backdrop
     ].filter(Boolean))
@@ -308,7 +315,13 @@ export async function compile(dir, lang, guide) {
       cues.push(out);
     }
     for (const v of Object.values(events)) body = Math.max(body, v + 6);
-    const turn = frames(score.turnFrames ?? 30, 'turn');
+    const hasNext = i + 1 < b.pages.length;
+    const turn = frames(
+      score.turnFrames ??
+        score.pictureGuide?.turn ??
+        (hasNext ? 54 : cues.some((cue) => cue.relative === 'turn') ? 30 : 0),
+      'turn'
+    );
     for (const c of cues)
       if (c.pictureSync && c.relative !== 'turn')
         body = Math.max(body, c.at + c.length - turn);
@@ -338,15 +351,21 @@ export async function compile(dir, lang, guide) {
         Error('Regenerate the picture guide after changing action timing'),
         { code: 'PICTURE_TIMING_CHANGED', location: { page: src.id } }
       );
-    if (turn < 12)
+    if (hasNext && turn < 12)
       throw Error('Allow at least 12 frames for a physical page turn');
     for (const cue of cues)
       if (cue.relative === 'turn') cue.at = body + Math.floor(turn * 0.47);
     const page = {
       ...src,
-      ...(guide && b.pages[i + 1]?.set?.floor
-        ? { nextFloor: b.pages[i + 1].set.floor }
-        : {}),
+      spreadIndex: i,
+      spreadCount: b.pages.length,
+      nextPrint: b.pages[i + 1]
+        ? {
+            floor: b.pages[i + 1].set?.floor,
+            verso: b.pages[i + 1].set?.verso,
+            palette: b.pages[i + 1].palette ?? 'lagoon'
+          }
+        : null,
       layers,
       events,
       title:
@@ -365,7 +384,7 @@ export async function compile(dir, lang, guide) {
   return {
     kind: 'book',
     title: b.title,
-    ratio: b.ratio,
+    ratio: b.ratio ?? '16:9',
     lang,
     frames: start,
     pages
@@ -400,7 +419,7 @@ export function locate(timeline, frame) {
     frame,
     page: p.id,
     local,
-    turning: local >= p.body,
+    turning: Boolean(p.nextPrint) && local >= p.body,
     art: p.layers.map((l) => ({ id: l.id, files: layerFiles(l) })),
     active: p.cues
       .filter((c) => local >= c.at && local < c.at + c.length)

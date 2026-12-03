@@ -333,6 +333,9 @@ test('staged story issues drawable assets and accepts a registered transparent p
   assert.equal(after.asset, 'art/p1/after.png');
   assert.deepEqual(after.call.arguments.reference_images, ['b'.repeat(32)]);
   await artImport(out, book, after.asset, source);
+  const studio = await artNext(out, book);
+  assert.equal(studio.role, 'studio');
+  await artImport(out, book, studio.asset, opaque);
   assert.equal((await artNext(out, book)).stage, 'complete');
 });
 

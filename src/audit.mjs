@@ -2,12 +2,12 @@ import { compile } from './timeline.mjs';
 import { renderSession } from './browser.mjs';
 import { saveJSON } from './io.mjs';
 
-export async function audit(dir, lang, first, end, destination) {
+export async function audit(dir, lang, first, end, destination, ratio) {
   const time = await compile(dir, lang);
   end ??= time.frames;
   if (first < 0 || first >= end || end > time.frames)
     throw Error('Invalid audit range');
-  const session = await renderSession(dir, time, 640);
+  const session = await renderSession(dir, time, 640, ratio);
   try {
     const issues = [],
       voice = [],

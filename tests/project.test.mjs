@@ -30,6 +30,7 @@ test('new projects do not overwrite existing projects', async (t) => {
   await createBook(out, { story: txt, lang: 'en' });
   const b = JSON.parse(await fs.readFile(path.join(out, 'book.json')));
   assert.equal(b.pages.length, 2);
+  assert.equal(b.ratio, '16:9');
   assert.equal(b.editions.en[1].cues[0].text, 'A letter answers.');
   await assert.rejects(
     () => createBook(out, { story: txt, lang: 'en' }),

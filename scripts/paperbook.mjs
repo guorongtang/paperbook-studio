@@ -60,7 +60,7 @@ const help = {
     setup: 'Install locked renderer dependencies in the skill directory',
     example:
       'example patience --kind zh|en|preview|spread-wide|spread-portrait [--open]; use --kind project --out new-directory for an editable copy; --kind spread for the two-page generic book',
-    new: '--out new-project --story story.txt [--lang zh] [--layout staged] [--audio cola|direct] [--voice speaker-id] OR --spec path/to/book.json',
+    new: '--out new-project --story story.txt [--ratio 16:9|9:16|4:5] [--lang zh] [--layout staged] [--audio cola|direct] [--voice speaker-id] OR --spec path/to/book.json',
     'art-next': '--project book — next staged artwork brief and image call',
     'art-import':
       '--project book --asset registered.png --with saved-image [--file-id cloudFileId]',
@@ -73,7 +73,7 @@ const help = {
     record: '--project book --lang zh',
     edition: '--project book --lang en --file edition-pages.json',
     audit:
-      '--project book --lang zh [--from seconds --to seconds] [--out report.json]',
+      '--project book --lang zh [--from seconds --to seconds] [--ratio 16:9|9:16|4:5] [--out report.json]',
     inspect: '--project book --lang zh [--at 02:43]',
     guide:
       '--project book --page id --seconds 4..360 --out guide.mp4 [--lock-timing] [--width 640] [--ratio 9:16]',
@@ -363,7 +363,8 @@ async function main() {
         lang,
         o.from ? frameOf(o.from) : 0,
         o.to ? frameOf(o.to) : undefined,
-        o.out
+        o.out,
+        o.ratio
       );
     if (cmd === 'edition') {
       const b = await readJSON(path.join(dir, 'book.json')),
