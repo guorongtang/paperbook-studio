@@ -33,7 +33,7 @@ export function stagePage(
   priorCast,
   environment,
   backdrop,
-  scenery = []
+  scenery
 ) {
   const dir = 'art/' + page.id + '/';
   const location =
@@ -133,7 +133,20 @@ export function stagePage(
     });
   }
 
-  for (const [i, piece] of scenery.entries()) {
+  // Give new spreads an intermediate fold between the rear skyline and the
+  // cast. An explicit empty list is a deliberate bare page.
+  const scenicPieces = scenery ?? [
+    {
+      draw:
+        'Choose one recognizable middle-distance landmark from this location: ' +
+        location +
+        '. Illustrate its full cut silhouette and planted base. Keep the area around it open.',
+      x: -2.65,
+      z: -1.3,
+      height: 1.35
+    }
+  ];
+  for (const [i, piece] of scenicPieces.entries()) {
     const id = 'scenery' + (i + 1);
     const print = job(
       id,

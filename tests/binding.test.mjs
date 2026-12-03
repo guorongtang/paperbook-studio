@@ -47,6 +47,7 @@ test('the scene template shares its studio and requests a chapter print on subse
   assert.equal(spec.ratio, '9:16');
   const [a, b] = spec.pages;
   assert.equal(a.set.studio, b.set.studio);
+  assert.ok(a.layers.some((layer) => layer.role === 'scenery'));
   assert.equal(b.artBriefs.find((x) => x.role === 'verso').file, b.set.verso);
   await assert.rejects(
     createBook(path.join(dir, 'invalid'), { story, ratio: '1:1' }),

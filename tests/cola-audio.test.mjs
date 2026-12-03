@@ -337,6 +337,9 @@ test('staged story issues drawable assets and accepts a registered transparent p
   assert.equal(after.asset, 'art/p1/beat2.png');
   assert.deepEqual(after.call.arguments.reference_images, ['b'.repeat(32)]);
   await artImport(out, book, after.asset, source);
+  const landmark = await artNext(out, book);
+  assert.equal(landmark.role, 'scenery');
+  await artImport(out, book, landmark.asset, source);
   const studio = await artNext(out, book);
   assert.equal(studio.role, 'studio');
   await artImport(out, book, studio.asset, opaque);

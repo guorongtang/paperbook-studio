@@ -67,7 +67,7 @@ async function bookFixture(t) {
     draw: ['The ladder stands.', 'A rung breaks.', 'Hands catch the ladder.'][i]
   }));
   const board = path.join(dir, 'board.json');
-  await saveJSON(board, { pages: [{ page: 'p1', beats }] });
+  await saveJSON(board, { pages: [{ page: 'p1', scenery: [], beats }] });
   await createBook(out, { story, lang: 'en', storyboard: board });
   const file = path.join(out, 'book.json'),
     spec = JSON.parse(await fs.readFile(file));
