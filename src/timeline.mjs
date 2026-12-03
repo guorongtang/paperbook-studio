@@ -259,6 +259,34 @@ export async function compile(dir, lang, guide) {
         cue.event !== undefined
           ? events[cue.event]
           : (cue.frame ?? (speech.has(cue.kind) ? voiceEnd + 5 : 0));
+      let contactTrim;
+      if (cue.syncPoint !== undefined) {
+        const point = cue.syncPoint;
+        if (
+          cue.kind !== 'foley' ||
+          !point ||
+          !Object.hasOwn(events, point.event) ||
+          !Number.isSafeInteger(point.sourceFrame) ||
+          point.sourceFrame < 0 ||
+          point.sourceFrame > info.last ||
+          cue.event !== undefined ||
+          cue.frame !== undefined ||
+          cue.relative !== undefined ||
+          cue.trimFrames !== undefined
+        )
+          throw Object.assign(
+            Error(
+              'A Foley syncPoint needs a page event and an audible source frame; it sets the take placement and trim.'
+            ),
+            {
+              code: 'FOLEY_SYNC_POINT',
+              location: { page: src.id, cue: cue.id }
+            }
+          );
+        const offset = events[point.event] - point.sourceFrame;
+        at = Math.max(0, offset);
+        contactTrim = Math.max(0, -offset);
+      }
       frames(at, cue.id);
       if (
         cue.kind === 'dialogue' &&
@@ -268,6 +296,7 @@ export async function compile(dir, lang, guide) {
           'Dialogue needs a matching actor with mouth cels: ' + cue.id
         );
       const pictureSync =
+        contactTrim !== undefined ||
         cue.sync === 'picture' ||
         (cue.sync === undefined &&
           !cue.event &&
@@ -275,7 +304,8 @@ export async function compile(dir, lang, guide) {
             cue.colaAudio?.mode
           ));
       const trim = frames(
-        cue.trimFrames ??
+        contactTrim ??
+          cue.trimFrames ??
           (!pictureSync && (speech.has(cue.kind) || cue.kind === 'foley')
             ? info.first
             : 0),
@@ -291,6 +321,11 @@ export async function compile(dir, lang, guide) {
         gain = cue.gain ?? 1;
       if (!Number.isFinite(gain) || gain < 0 || gain > 8)
         throw Error('Invalid cue gain ' + cue.id);
+      if (cue.syncPoint && cue.syncPoint.sourceFrame >= trim + length)
+        throw Object.assign(
+          Error('The Foley excerpt ends before its sync point'),
+          { code: 'FOLEY_SYNC_POINT', location: { page: src.id, cue: cue.id } }
+        );
       const out = { ...cue, at, trim, length, gain };
       out.pictureSync = pictureSync;
       delete out.seed;

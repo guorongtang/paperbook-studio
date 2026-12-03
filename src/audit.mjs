@@ -17,17 +17,20 @@ export async function audit(dir, lang, first, end, destination, ratio) {
       for (const p of time.pages)
         for (const c of p.cues) {
           const at = p.start + c.at;
+          const contactFrame = c.syncPoint
+            ? at + c.syncPoint.sourceFrame - c.trim
+            : at;
           if (
             c.kind === 'foley' &&
-            (c.event || c.relative === 'turn') &&
-            at >= first &&
-            at < end
+            (c.syncPoint || c.event || c.relative === 'turn') &&
+            contactFrame >= first &&
+            contactFrame < end
           )
             events.push({
               page: p.id,
               cue: c.id,
-              frame: at,
-              contact: c.event || 'page-turn'
+              frame: contactFrame,
+              contact: c.syncPoint?.event || c.event || 'page-turn'
             });
           if (c.text) voice.push([at, at + c.length]);
         }
