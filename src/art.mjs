@@ -268,7 +268,7 @@ export async function artNext(dir, book, allReady = false) {
           ...(refs.length ? { reference_images: refs } : {})
         }
       },
-      next: 'Inspect the saved image, then use art-import with its local path. Keep identities consistent with the supplied character references.'
+      next: 'Compare the action and identity with the reference, then register the local image with art-import. Judge the paper edge on a rendered frame at the intended shot size. Use that frame and timecode to verify a repair.'
     };
     if (!allReady) return job;
     jobs.push(job);
