@@ -45,6 +45,8 @@
 2. 得到本次确认后运行 `audio-dispatch --job <job>`，执行返回的 `create_audio` 调用。CLI 会先在磁盘记下准备提交的请求。收到任务号即可用 `audio-result --job <job> --task <task_id>` 保存进度。
 3. 将返回结果交给 `audio-result --job <job> --file <结果文件>`。它同时接受带 `content/details` 的 ToolResult 和原样可见文本。单输出也可以保留回复内的 `Saved to: …` 和 `task_id: …` 两行。分轨需要保留结果中的轨道标签及文件顺序。CLI 只持久保存任务号、来源和文件哈希，导入的音轨会转换为 48 kHz WAV。结果临时文件可在导入后删除。
 4. 重复 `audio-next` 至 `complete`。对于已有任务，它只返回 `get_audio` 或 `retry_audio_output`。等待时被打断，先在 Cola 当前会话里找已发出的任务号。如果明确确认创建调用从未执行，`audio-dispatch --unsent` 可取回那次调用。服务明确报出不可恢复的失败，修正输入可得到新请求；确须原参数重做时用 `audio-dispatch --requote` 重新估价。
+若服务返回 33016 要求给出实际台词，可制作含剧本原句与同步拟音的表演，再用 `separate` 取效果声轨。核听实际分轨，特别留意翻页和铃响处的人声残留。
+
 5. 录音完成后，用工程的词时间、执行帧和拟音起音验收最终 MP4。旁白录好后用 `guide --page <id> --lock-timing --out guide.mp4`，它会直接采用实录页长和同一组切画事件。录音前预排可用 `--seconds` 指定参考时长。替换数据请编辑项目副本。
 
 `audio-next` 的完成状态只统计选择 Cola 的 cue。OpenAPI cue 由 `record` 处理，已有音轨可以直接导入。两种提供方分别记账。如果当前会话缺少原生工具，明确说明可用路径和凭证要求，再按用户选择继续。

@@ -228,7 +228,11 @@ function instruction(job, state) {
       return {
         ...base,
         taskId: state.taskId,
-        next: 'Inspect the original Cola error. Correct the input or explicitly authorize a new attempt and re-quote using audio-dispatch --requote.'
+        ...(state.serviceError ? { serviceError: state.serviceError } : {}),
+        next:
+          String(state.serviceError?.code) === '33016'
+            ? 'The service requested spoken words. Supply an actual quoted performance with the effects, then use separate and import the effects stem. Check the kept audio for stray speech before mixing.'
+            : 'Inspect the original Cola error. Correct the input or explicitly authorize a new attempt and re-quote using audio-dispatch --requote.'
       };
     default:
       fail('AUDIO_STATE', 'Unrecognized audio job state');
@@ -482,6 +486,14 @@ export async function audioResult(dir, book, lang, key, raw, explicitTask) {
         : 'failed'
       : 'pending';
   const state = { ...prior, stage, taskId };
+  if (
+    result.status === 'failed' &&
+    (result.data?.errorCode || result.data?.errorMessage)
+  )
+    state.serviceError = {
+      code: result.data.errorCode ?? null,
+      message: result.data.errorMessage ?? ''
+    };
   await saveJSON(job.receipt, state); // durable even if decoding or saving the WAV fails
   if (result.paths.length && result.status === 'success')
     return importOutputs(dir, job, result, state);

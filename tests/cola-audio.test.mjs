@@ -394,3 +394,24 @@ test('an explicit no-estimate dispatch is recorded once and can recover its task
     'cold-task-id'
   );
 });
+
+test('a failed sound-performance task retains the provider code for a corrected take', async (t) => {
+  const { dir, book } = await project(t, [speech]);
+  const { job } = await submit(dir, book);
+  const response = JSON.stringify({
+    data: {
+      id: 'needs-words',
+      status: 'failed',
+      retryableOutput: false,
+      errorCode: '33016',
+      errorMessage: 'Please add the exact words to be spoken.'
+    }
+  });
+  const state = await audioResult(dir, book, 'zh', job, response);
+  assert.equal(state.stage, 'failed');
+  assert.equal(state.serviceError.code, '33016');
+  assert.equal(
+    (await audioNext(dir, book, 'zh')).serviceError.message,
+    'Please add the exact words to be spoken.'
+  );
+});
