@@ -250,11 +250,17 @@ async function buildStage(page) {
     const texture = new T.Texture(await art(page.set.studio));
     texture.colorSpace = T.SRGBColorSpace;
     texture.needsUpdate = true;
+    // The physical tabletop already supplies the lower part of a workshop
+    // photograph. Frame the room above it when viewing the whole atlas.
+    if (atlas) {
+      texture.repeat.y = 0.58;
+      texture.offset.y = 0.42;
+    }
     const wall = new T.Mesh(
-      new T.PlaneGeometry(88, 42),
+      atlas ? new T.PlaneGeometry(86, 25) : new T.PlaneGeometry(88, 42),
       new T.MeshBasicMaterial({ map: texture, color: '#c8bcab', fog: false })
     );
-    wall.position.set(0, 10, -19);
+    wall.position.set(spine, atlas ? 9.8 : 10, atlas ? -12 : -19);
     g.add(wall);
   }
   const next = page.nextPrint;
