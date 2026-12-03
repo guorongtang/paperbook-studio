@@ -318,7 +318,10 @@ export async function exportFilm(dir, lang, opt = {}) {
                 [
                   ...pageFiles(p),
                   p.nextPrint?.floor,
-                  p.nextPrint?.verso
+                  p.nextPrint?.verso,
+                  ...(p.nextPrint?.arrival
+                    ? pageFiles(p.nextPrint.arrival)
+                    : [])
                 ].filter(Boolean)
               )
             ]
@@ -355,6 +358,7 @@ export async function exportFilm(dir, lang, opt = {}) {
           lang,
           width,
           ratio,
+          t.binding,
           i,
           a,
           b,

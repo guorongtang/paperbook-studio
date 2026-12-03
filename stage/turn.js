@@ -33,3 +33,29 @@ export function turnPose(page, frame) {
     incoming
   };
 }
+
+// The printed tableau lives on the right leaf of a bound atlas. The entire
+// folded scene travels with that leaf, as in the seven-spread reference film.
+export function atlasTurn(page, frame) {
+  const hasNext = page.spreadIndex + 1 < page.spreadCount;
+  const t = hasNext
+    ? clamp01((frame - page.body) / Math.max(1, page.turn - 1))
+    : 0;
+  const incoming = clamp01(frame / Math.min(26, Math.max(1, page.body - 1)));
+  return {
+    incoming,
+    cast: smooth((incoming - 0.53) / 0.44) * (1 - smooth(t / 0.19)),
+    set: smooth(incoming / 0.49) * (1 - smooth((t - 0.2) / 0.2)),
+    sweep: smooth((t - 0.43) / 0.57),
+    pull: Math.max(
+      1 - smooth((frame - 23) / 15),
+      hasNext ? smooth((frame - page.body + 17) / 17) : 0
+    ),
+    follow: 0,
+    landing: 0
+  };
+}
+export function atlasStack(index, count) {
+  const progress = count > 1 ? index / (count - 1) : 0.5;
+  return { left: 0.04 + 0.72 * progress, right: 0.76 - 0.72 * progress };
+}

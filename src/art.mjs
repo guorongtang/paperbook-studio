@@ -32,7 +32,8 @@ export function stagePage(
   firstPageId,
   priorCast,
   environment,
-  backdrop
+  backdrop,
+  scenery = []
 ) {
   const dir = 'art/' + page.id + '/';
   const location =
@@ -80,7 +81,7 @@ export function stagePage(
         beat.at +
         '\n' +
         beat.draw +
-        '\nA single new die-cut illustration for this shot. Depict only what the line and drawing direction establish. Fit the entire silhouette inside the canvas. Keep recognizable characters, costume, props and screen direction consistent. Clear space around the silhouette, generous margins, stable mounting edge, no lettering or printed panel border.',
+        '\nA single new die-cut illustration for this shot. Depict only what the line and drawing direction establish. Keep all interacting bodies, limbs, wings and held props complete inside the canvas. The camera crops the shot. Keep recognizable characters, costume, props and screen direction consistent. Clear space around the silhouette, generous margins, stable mounting edge, no lettering or printed panel border.',
       '1:1',
       poseReference
     );
@@ -99,17 +100,58 @@ export function stagePage(
       z: 0.45,
       show: id
     });
-    shots.push({ event: id, subject: id, ...views[beat.view] });
+    const layer = layers.at(-1);
+    for (const [n, phase] of (beat.phases ?? []).entries()) {
+      const variant = job(
+        id + '-pose' + (n + 2),
+        'pose',
+        beat.at +
+          '\n' +
+          phase.draw +
+          '\nEdit the reference as a single complete pose. Match canvas size, fixed props, feet registration, costume, scale and camera. Keep the subject and everything it touches in frame.',
+        '1:1',
+        asset.file
+      );
+      assets.push(variant);
+      (layer.poses ??= []).push({ within: phase.at, file: variant.file });
+    }
+    shots.push({
+      event: id,
+      subject: id,
+      ...views[beat.view],
+      ...(beat.move ? { move: beat.move } : {})
+    });
     visualBeats.push({
       event: id,
       at: beat.at,
       draw: beat.draw,
       view: beat.view,
+      ...(beat.move ? { move: beat.move } : {}),
+      ...(layer.poses ? { phases: layer.poses } : {}),
       file: asset.file,
       ...(beat.hold ? { hold: true } : {})
     });
   }
 
+  for (const [i, piece] of scenery.entries()) {
+    const id = 'scenery' + (i + 1);
+    const print = job(
+      id,
+      'scenery',
+      piece.draw +
+        '\nIllustrate this single freestanding die-cut scenic structure with a clear mounting edge. Keep the silhouette complete. All cast and handled props belong to the separate pose drawings.',
+      '1:1'
+    );
+    assets.push(print);
+    layers.push({
+      id,
+      role: 'scenery',
+      file: print.file,
+      height: piece.height,
+      x: piece.x,
+      z: piece.z
+    });
+  }
   const studio = 'art/' + firstPageId + '/studio.png';
   const set = {
     backdrop: assets[0].file,
@@ -169,9 +211,14 @@ export async function artNext(dir, book, allReady = false) {
       continue;
     }
     const prompt = inside(dir, '.paperbook/prompts/' + asset.file + '.txt');
-    const plate = ['floor', 'backdrop', 'panel', 'studio', 'verso'].includes(
-      asset.role
-    );
+    const plate = [
+      'floor',
+      'backdrop',
+      'panel',
+      'studio',
+      'verso',
+      'scenery'
+    ].includes(asset.role);
     const basePrompt = asset.prompt.replace(
       legacyPagePrompt,
       paperStyle + '\n'

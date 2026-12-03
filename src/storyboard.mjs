@@ -1,3 +1,4 @@
+import { validMove } from '../stage/shot.js';
 // A beat starts on a quoted piece of narration. The host can supply a directed
 // storyboard; the local fallback keeps ordinary story files usable offline.
 const contact =
@@ -5,13 +6,13 @@ const contact =
 const reaction =
   /抬眼|回头|愣住|看见|望着|松了口气|微笑|颤抖|抖了|屏住|低下头|\b(notices?|noticed|smiles?|smiled|watches|watched|gasps?|gasped|stares?|stared|realizes?|realized)\b/iu;
 const action =
-  /爬到|解下|扶着|扶住|抱住|顶住|撑住|握紧|抓住|跃过|接住|递给|递过|伸手|打开|推开|举起|转身|爬上|跳下|掀开|拾起|递下|托住|攀上|上去|\b(opens?|opened|catches|caught|hands|handed|lifts?|lifted|pushes|pushed|climbs?|climbed|reaches|reached)\b/iu;
+  /奔跑|跑去|跑向|起跑|往上|爬到|解下|扶着|扶住|抱住|顶住|撑住|握紧|抓住|跃过|接住|递给|递过|伸手|打开|推开|举起|转身|爬上|跳下|掀开|拾起|递下|托住|攀上|上去|\b(runs?|running|walks?|opens?|opened|catches|caught|hands|handed|lifts?|lifted|pushes|pushed|climbs?|climbed|reaches|reached)\b/iu;
 const directions = {
   wide: 'Establish the place and the relative positions of the story subjects in a single readable tableau.',
   action:
     'Draw the telling instant of this action as one complete silhouette. Show contact, footing, hands and held objects together.',
   detail:
-    'Draw a dedicated paper insert of the changing detail or point of contact. Make the state of the object readable; include the touching hand if the line calls for it.',
+    'Draw the complete interacting subjects and their prop at the instant the detail changes. Keep the whole silhouette, hands and support visible in the source art; the camera frames the detail.',
   reaction:
     'Draw a dedicated reaction portrait or whole pose. Make gaze, posture and the subject of attention readable.'
 };
@@ -41,6 +42,40 @@ function framing(line) {
   if (contact.test(line)) return 'detail';
   if (action.test(line)) return 'action';
   return 'wide';
+}
+// Keep the offline path useful when a host supplies only a story. Apply a
+// pose sequence only when a verb implies observable changes of support or grip.
+function actionSequence(line) {
+  if (/攀|爬|往上|climb/iu.test(line))
+    return {
+      start: 'Show the lower planted foot just before the climb.',
+      contact:
+        'A foot finds the next foothold while the weight is still on the lower foot.',
+      result:
+        'The body transfers weight to the higher foot against the same fixed support.',
+      move: { kind: 'track', to: { y: 0.15 } }
+    };
+  if (/跑|跨过|跃过|\b(run|runs|running|leaps?)\b/iu.test(line))
+    return {
+      start: 'The figure plants the trailing foot to push off.',
+      contact:
+        'Show the full body extended into its stride with its carried objects.',
+      result:
+        'The leading foot takes the weight and the body follows through in the established direction.'
+    };
+  if (
+    /接住|递给|递过|交给|托住|抓住|\b(catch|catches|hands|passes)\b/iu.test(
+      line
+    )
+  )
+    return {
+      start: 'Show the complete cast poised before the transfer or catch.',
+      contact:
+        'Draw the complete figures at first contact, preserving the object and the old support.',
+      result:
+        'Transfer the weight into the receiving grip. Keep all holders and the object on the drawing.',
+      move: { kind: 'push', to: { scale: 0.86 } }
+    };
 }
 function automatic(story, lang) {
   const lines = [];
@@ -89,7 +124,17 @@ function automatic(story, lang) {
   if (!lines.length) lines.push(story);
   return lines.map((at) => {
     const view = framing(at);
-    return { at, view, draw: directions[view] };
+    const beat = { at, view, draw: directions[view] };
+    const sequence = view === 'action' && actionSequence(at);
+    if (sequence) {
+      beat.draw += ' ' + sequence.start;
+      beat.phases = [
+        { at: 0.4, draw: sequence.contact },
+        { at: 0.72, draw: sequence.result }
+      ];
+      if (sequence.move) beat.move = sequence.move;
+    }
+    return beat;
   });
 }
 function invalid(page, message) {
@@ -117,6 +162,25 @@ export function readBoard(input, pages) {
       );
     if (p.backdrop !== undefined && !['skyline', 'panel'].includes(p.backdrop))
       invalid(p.page, 'Choose skyline or panel for backdrop');
+    if (
+      p.scenery !== undefined &&
+      (!Array.isArray(p.scenery) ||
+        p.scenery.some(
+          (piece) =>
+            !piece ||
+            typeof piece.draw !== 'string' ||
+            !piece.draw.trim() ||
+            ![piece.x, piece.z, piece.height].every(Number.isFinite) ||
+            Math.abs(piece.x) > 5 ||
+            Math.abs(piece.z) > 3 ||
+            piece.height <= 0 ||
+            piece.height > 4
+        ))
+    )
+      invalid(
+        p.page,
+        'Each hinged scenery print needs a drawing, page position x/z and positive height up to 4'
+      );
     return p;
   });
 }
@@ -138,6 +202,25 @@ export function planBeats(page, story, lang, supplied) {
         page,
         'Each beat needs a source quote (at), a drawing (draw) and a supported view'
       );
+    if (beat.move !== undefined && !validMove(beat.move))
+      invalid(page, 'Invalid camera move for ' + beat.at);
+    if (
+      beat.phases !== undefined &&
+      (!Array.isArray(beat.phases) ||
+        beat.phases.some(
+          (phase, n, list) =>
+            !phase ||
+            !Number.isFinite(phase.at) ||
+            phase.at <= (n ? list[n - 1].at : 0) ||
+            phase.at >= 1 ||
+            typeof phase.draw !== 'string' ||
+            !phase.draw.trim()
+        ))
+    )
+      invalid(
+        page,
+        'Pose phases need increasing fractions inside the beat and complete drawing directions'
+      );
     const at = beat.at.trim(),
       index = story.indexOf(at, from);
     if (index < 0 || (i === 0 && weight(story.slice(0, index)) > 0))
@@ -151,6 +234,8 @@ export function planBeats(page, story, lang, supplied) {
       at,
       view: beat.view,
       draw: beat.draw.trim(),
+      ...(beat.move ? { move: beat.move } : {}),
+      ...(beat.phases?.length ? { phases: beat.phases } : {}),
       ...(beat.hold ? { hold: true } : {}),
       fraction: weight(story.slice(0, index)) / total
     };

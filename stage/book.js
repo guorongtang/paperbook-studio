@@ -8,7 +8,8 @@ import {
   hingeY,
   leafWidth
 } from './binding.js';
-import { smooth as ease, turnPose } from './turn.js';
+import { smooth as ease, turnPose, atlasTurn, atlasStack } from './turn.js';
+import { shotOffset } from './shot.js';
 import {
   paperLights,
   paperTextures,
@@ -130,7 +131,16 @@ const tabletop = box(scene, 0, -0.73, 0, 90, 0.7, 70, '#755446');
   const tableMat = new T.MeshLambertMaterial({ map: tex });
   tabletop.material = tableMat;
 }
-const updateStacks = makeBinding(scene, material, box);
+const atlas = timeline.binding === 'atlas';
+const spine = atlas ? -leafWidth : 0;
+function stockGroup(parent) {
+  const g = group(parent);
+  if (atlas) g.scale.set(2, 1, 1.5);
+  return g;
+}
+const covers = stockGroup(scene);
+covers.position.x = spine;
+const updateStacks = makeBinding(covers, material, box);
 const palettes = {
   lagoon: ['#c8d8c3', '#85a99b', '#468078', '#a7c3b4'],
   orchard: ['#e6d8b4', '#a8b892', '#658b72', '#c6bd8b'],
@@ -170,21 +180,44 @@ function supportLine(image) {
   }
   return 1;
 }
-const stages = [];
-for (const page of timeline.pages) {
+const castPrints = new Map();
+async function mountedPrint(file, height) {
+  const key = JSON.stringify([file, height]);
+  if (!castPrints.has(key))
+    castPrints.set(
+      key,
+      imageCard(await art(file), {
+        paper,
+        height,
+        thickness: 0.035,
+        rim: 0.016,
+        contact: 0.1,
+        maxPx: 850
+      })
+    );
+  return castPrints.get(key).clone();
+}
+async function buildStage(page) {
   const g = group(scene);
   g.visible = false;
   const p = palettes[page.palette] || palettes.lagoon;
-  const left = group(g, 0, hingeY, 0),
-    right = group(g, 0, hingeY, 0);
-  cardstock(left, -1, material('#efe0bd'));
-  const stock = [cardstock(right, 1, material('#efe0bd'))];
+  const left = group(g, spine, hingeY, 0),
+    right = group(g, spine, hingeY, 0);
+  const leftStock = stockGroup(left),
+    rightStock = stockGroup(right);
+  cardstock(leftStock, -1, material('#efe0bd'));
+  const stock = [cardstock(rightStock, 1, material('#efe0bd'))];
   const mounts = [],
     scenicPanels = [],
     archHinges = [];
   function mount(x, z) {
-    const leaf = x < 0 ? left : right,
-      base = group(leaf, x, 0.009 + mounts.length * 0.0004, z);
+    const leaf = atlas || x >= 0 ? right : left;
+    const base = group(
+      leaf,
+      x - spine,
+      atlas ? 0.055 + 0.016 * (z + 3) : 0.009 + mounts.length * 0.0004,
+      z
+    );
     mounts.push(base);
     return base;
   }
@@ -219,46 +252,50 @@ for (const page of timeline.pages) {
     g.add(wall);
   }
   const next = page.nextPrint;
-  const underneath = group(g, 0, hingeY - 0.011, 0);
+  const underneath = group(g, spine, hingeY - 0.011, 0);
   if (next) {
-    await printedLeaf(
-      underneath,
-      1,
-      next.floor,
-      false,
-      false,
-      art,
-      palettes[next.palette]?.[0]
-    );
-    stock.push(
+    if (!next.arrival)
       await printedLeaf(
-        right,
-        -1,
-        next.verso || next.floor,
-        Boolean(next.verso),
-        true,
+        stockGroup(underneath),
+        1,
+        next.floor,
+        atlas,
+        false,
         art,
         palettes[next.palette]?.[0]
+      );
+    stock.push(
+      await printedLeaf(
+        rightStock,
+        -1,
+        next.verso || next.floor,
+        Boolean(next.verso) || atlas,
+        true,
+        art,
+        palettes[next.palette]?.[0],
+        atlas && !next.verso ? next.arrival?.title : undefined
       )
     );
   }
   for (const side of [-1, 1]) {
     const verso = side < 0 && page.set?.verso;
     const face = await printedLeaf(
-      side < 0 ? left : right,
+      side < 0 ? leftStock : rightStock,
       side,
       verso || page.set?.floor,
-      Boolean(verso),
+      Boolean(verso) || atlas,
       false,
       art,
-      p[0]
+      p[0],
+      atlas && side < 0 && !verso ? page.title : undefined
     );
     if (side > 0) stock.push(face);
     if (page.set?.backdrop) {
       const height = page.set.backdropHeight ?? 2.7;
       const panel = await printHalf(page.set.backdrop, side, leafWidth, height);
       mount((side * leafWidth) / 2, -2.78).add(panel);
-      scenicPanels.push({ panel, height });
+      panel.position.y = height / 2;
+      if (!atlas) scenicPanels.push({ panel, height });
       panel.castShadow = true;
     }
     for (const arch of page.set?.arches ?? []) {
@@ -348,58 +385,33 @@ for (const page of timeline.pages) {
       ...(layer.mouths || []),
       ...(layer.poses || []).map((k) => k.file)
     ])) {
-      const card = imageCard(await art(file), {
-        paper,
-        height: layer.height,
-        thickness: 0.035,
-        rim: 0.016,
-        contact: 0.1,
-        maxPx: 850
-      });
+      const card = await mountedPrint(file, layer.height);
       card.position.y -= (1 - baseline) * layer.height;
       card.visible = false;
       base.add(card);
       variants.set(file, card);
     }
-    base.userData.actor = true;
+    base.userData.actor = layer.role !== 'scenery';
     actors.push({ layer, base, variants });
   }
-  stages.push({
+  return {
     page,
     g,
     left,
     right,
     underneath,
-    bend: bendLeaf(stock),
+    bend: atlas ? null : bendLeaf(stock),
     mounts,
     scenicPanels,
     actors,
     archHinges
-  });
+  };
 }
-window.frameAt = function (seconds, inspect = false) {
-  const f = Math.min(
-    timeline.frames - 1,
-    Math.max(0, Math.round(seconds * 30))
-  );
-  const idx = timeline.pages.findIndex((p) => f < p.start + p.frames),
-    s = stages[idx],
-    p = s.page,
-    j = f - p.start;
-  for (const t of stages) t.g.visible = t === s;
-  scene.fog.density = p.set?.studio ? 0.006 : 0.028;
-  const { cast, set: fold, sweep, pull, follow, landing } = turnPose(p, j);
-  const angles = leafAngles(p.spreadIndex, p.spreadCount, sweep);
-  updateStacks(angles.stack);
-  s.bend(sweep);
-  s.left.rotation.z = angles.left;
-  s.right.rotation.z = angles.right;
-  s.underneath.rotation.z = angles.uncovered;
-  s.underneath.visible = sweep > 0;
+function poseMounts(s, p, j, cast, fold) {
   for (const m of s.mounts) {
     const rise = m.userData.actor ? cast : fold;
     m.rotation.x = (m.position.z < 0 ? 1 : -1) * (1 - rise) * Math.PI * 0.495;
-    m.visible = rise > 0.012;
+    m.visible = atlas || rise > 0.012;
   }
   // A scenic print emerges from a pocket at its hinge. Clipping both the
   // geometry and its print to the exposed strip avoids flashing a full,
@@ -419,15 +431,17 @@ window.frameAt = function (seconds, inspect = false) {
   }
   for (const { layer, base, variants } of s.actors) {
     base.visible =
-      cast > 0.012 &&
+      (atlas || (layer.role === 'scenery' ? fold : cast) > 0.012) &&
       (layer.show === undefined || j >= p.events[layer.show]) &&
       (layer.hide === undefined || j < p.events[layer.hide]);
     const pos = layer.x ?? 0;
-    base.position.x = T.MathUtils.lerp(
-      pos,
-      layer.toX ?? pos,
-      ease((j - 16) / Math.max(1, p.body - 32))
-    );
+    base.position.x =
+      -spine +
+      T.MathUtils.lerp(
+        pos,
+        layer.toX ?? pos,
+        ease((j - 16) / Math.max(1, p.body - 32))
+      );
     let selected = layer.file;
     for (const pose of layer.poses || [])
       if (j >= (pose.event ? p.events[pose.event] : pose.frame))
@@ -453,6 +467,65 @@ window.frameAt = function (seconds, inspect = false) {
       base.position.y =
         0.035 + fold * ((layer.lift ?? 0) + (1 - dip) * (layer.drop ?? 0));
   }
+}
+const stages = [];
+for (const page of timeline.pages) {
+  const stage = await buildStage(page);
+  if (page.nextPrint?.arrival) {
+    const model = await buildStage(page.nextPrint.arrival);
+    poseMounts(model, model.page, 0, 0, 0);
+    // The next recto, with all its scenery folded and registered. It stays
+    // below the lifting leaf until it becomes the active page on landing.
+    stage.underneath.clear();
+    stage.underneath.add(model.right);
+    model.right.position.set(0, 0, 0);
+    scene.remove(model.g);
+  }
+  stages.push(stage);
+}
+window.frameAt = function (seconds, inspect = false) {
+  const f = Math.min(
+    timeline.frames - 1,
+    Math.max(0, Math.round(seconds * 30))
+  );
+  const idx = timeline.pages.findIndex((p) => f < p.start + p.frames),
+    s = stages[idx],
+    p = s.page,
+    j = f - p.start;
+  for (const t of stages) t.g.visible = t === s;
+  scene.fog.density = p.set?.studio ? 0.006 : 0.028;
+  const {
+    cast,
+    set: fold,
+    sweep,
+    pull,
+    follow,
+    landing
+  } = atlas ? atlasTurn(p, j) : turnPose(p, j);
+  const angles = leafAngles(p.spreadIndex, p.spreadCount, sweep);
+  if (atlas) {
+    const old = atlasStack(p.spreadIndex, p.spreadCount);
+    const next = atlasStack(
+      Math.min(p.spreadIndex + 1, p.spreadCount - 1),
+      p.spreadCount
+    );
+    const blend = T.MathUtils.lerp;
+    const leftTop = blend(old.left, next.left, sweep);
+    const rightTop = blend(old.right, next.right, sweep);
+    updateStacks(0, leftTop, rightTop);
+    s.left.position.y = leftTop;
+    s.right.position.y = blend(old.right, next.left, sweep);
+    s.right.rotation.z = Math.PI * sweep;
+    s.underneath.position.y = rightTop - 0.027;
+  } else {
+    updateStacks(angles.stack);
+    s.bend(sweep);
+    s.left.rotation.z = angles.left;
+    s.right.rotation.z = angles.right;
+    s.underneath.rotation.z = angles.uncovered;
+  }
+  s.underneath.visible = sweep > 0;
+  poseMounts(s, p, j, cast, fold);
   const macro = p.camera === 'close',
     aspect = camera.aspect;
   const target = new T.Vector3(0, hingeY + 1.16, -0.12);
@@ -475,7 +548,21 @@ window.frameAt = function (seconds, inspect = false) {
       1
     );
   }
-  const close = target.clone().addScaledVector(direction.normalize(), distance);
+  direction.normalize();
+  const close = target.clone().addScaledVector(direction, distance);
+  if (shot?.move) {
+    const next = p.shots.find((k) => p.events[k.event] > p.events[shot.event]);
+    const begin = p.events[shot.event],
+      end = next ? p.events[next.event] : p.body;
+    const m = shotOffset(shot.move, (j - begin) / Math.max(1, end - begin - 1));
+    const height = s.actors.find((a) => a.layer.id === shot.subject).layer
+      .height;
+    target.x += m.x * height;
+    target.y += m.y * height;
+    close.x += m.eyeX * height;
+    close.y += m.eyeY * height;
+    close.addScaledVector(direction, distance * (m.scale - 1));
+  }
   // In portrait follow the lifted leaf at the gutter. Forcing the entire spread
   // inside a narrow frame would make the paper mechanism disappear into the room.
   const arc = Math.sin(Math.PI * sweep);
@@ -494,6 +581,21 @@ window.frameAt = function (seconds, inspect = false) {
       new T.Vector3(0.12 - arc * 0.09, 0.83 - arc * 0.28, 1).normalize(),
       span / (2 * tanHalf)
     );
+  if (atlas) {
+    const width = narrow > 0.5 ? 10.2 : 27.0;
+    const wideSpan = Math.max(9.6, width / aspect) + arc * 1.8;
+    bindingTarget.set(
+      spine * (1 - narrow * 0.48) - arc * 0.7,
+      0.85 + arc * 3.6,
+      0
+    );
+    bindingCamera
+      .copy(bindingTarget)
+      .addScaledVector(
+        new T.Vector3(0.3 - 0.09 * arc, 0.9 - 0.38 * arc, 1).normalize(),
+        wideSpan / (2 * tanHalf)
+      );
+  }
   camera.position.copy(close.lerp(bindingCamera, pull));
   camera.lookAt(target.lerp(bindingTarget, pull));
   if (inspect) {
@@ -512,7 +614,7 @@ window.frameAt = function (seconds, inspect = false) {
           foot.y < -0.025 ||
           head.y < foot.y ||
           Math.abs(foot.x) > 5.45 ||
-          Math.abs(foot.z) > 3.1
+          Math.abs(foot.z) > (atlas ? 4.65 : 3.1)
         )
           failures.push(layer.id + ' outside book support');
       }

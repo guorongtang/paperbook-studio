@@ -8,12 +8,17 @@ export function visualCoverage(page, first, end, identities) {
   const boundary = (v) => {
     if (v > from && v < to) cuts.add(v);
   };
-  const poseFrame = (p) =>
-    p.event !== undefined ? page.events[p.event] : p.frame;
+  const poseFrame = (p, layer) => {
+    if (p.event !== undefined) return page.events[p.event];
+    if (p.frame !== undefined) return p.frame;
+    const begin = page.events[layer.show] ?? 0;
+    const end = page.events[layer.hide] ?? page.body;
+    return begin + Math.floor((end - begin) * p.within);
+  };
   for (const layer of page.layers) {
     boundary(page.events[layer.show]);
     boundary(page.events[layer.hide]);
-    for (const pose of layer.poses ?? []) boundary(poseFrame(pose));
+    for (const pose of layer.poses ?? []) boundary(poseFrame(pose, layer));
   }
   for (const beat of page.visualBeats ?? []) boundary(page.events[beat.event]);
   const times = [...cuts].sort((a, b) => a - b),
@@ -26,7 +31,7 @@ export function visualCoverage(page, first, end, identities) {
     for (const layer of page.layers) {
       if (at < page.events[layer.show] || at >= page.events[layer.hide])
         continue;
-      const pose = layer.poses?.findLast((p) => poseFrame(p) <= at);
+      const pose = layer.poses?.findLast((p) => poseFrame(p, layer) <= at);
       files.push(pose?.file ?? layer.file);
     }
     const ids = files.map((f) => identities?.get(f) ?? f);

@@ -142,14 +142,19 @@ export function makeBinding(scene, material, box) {
     box(scene, 0, -0.255, z, 0.4, 0.1, 0.032, '#a98148');
   const ribbon = box(scene, -0.16, -0.345, 3.44, 0.19, 0.018, 0.7, '#a24738');
   ribbon.rotation.y = -0.22;
-  let lastAngle;
-  return function update(angle) {
-    if (lastAngle === angle) return;
+  let lastAngle, lastLeft, lastRight;
+  return function update(angle, left, right) {
+    if (lastAngle === angle && lastLeft === left && lastRight === right) return;
     lastAngle = angle;
+    lastLeft = left;
+    lastRight = right;
     for (const { geo, weights } of stacks) {
       const pos = geo.attributes.position;
       for (let i = 0; i < weights.length; i++) {
-        const top = hingeY - 0.055 + Math.tan(angle) * pos.getX(i);
+        const top =
+          left === undefined
+            ? hingeY - 0.055 + Math.tan(angle) * pos.getX(i)
+            : (pos.getX(i) < 0 ? left : right) - 0.032;
         pos.setY(i, boardTop + 0.006 + weights[i] * (top - boardTop - 0.006));
       }
       pos.needsUpdate = true;
@@ -229,7 +234,8 @@ export async function printedLeaf(
   whole,
   reverse,
   load,
-  palette
+  palette,
+  chapter
 ) {
   const canvas = document.createElement('canvas');
   canvas.width = 768;
@@ -261,6 +267,17 @@ export async function printedLeaf(
         ctx.closePath();
         ctx.stroke();
       }
+  }
+  if (chapter) {
+    ctx.fillStyle = '#28454b';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#bca476';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(37, 40, w - 74, h - 80);
+    ctx.fillStyle = '#eddab4';
+    ctx.textAlign = 'center';
+    ctx.font = '44px Georgia, Songti SC, serif';
+    ctx.fillText(chapter, w / 2, h * 0.52, w * 0.8);
   }
   // Printed corner rules stay close to the trim and leave story artwork readable.
   for (const [margin, tint] of [

@@ -1,3 +1,4 @@
+import { validMove } from '../stage/shot.js';
 import path from 'node:path';
 import { alignedBeatFrames } from './storyboard.mjs';
 import { audioNext, readyNativeFiles } from './cola-audio.mjs';
@@ -110,6 +111,8 @@ export async function compile(dir, lang, guide) {
     b.editions?.[lang]?.some((p) => p.cues?.some((c) => c.colaAudio))
   )
     await audioNext(dir, b, lang, true);
+  if (b.binding !== undefined && !['atlas', 'spread'].includes(b.binding))
+    throw Error('Choose atlas or spread binding');
   unique(b.pages, 'pages');
   const edition = b.editions?.[lang];
   if (!Array.isArray(edition) || edition.length !== b.pages.length)
@@ -178,6 +181,7 @@ export async function compile(dir, lang, guide) {
       if (
         !Object.hasOwn(events, shot.event) ||
         !layers.some((l) => l.id === shot.subject) ||
+        (shot.move !== undefined && !validMove(shot.move)) ||
         !(shot.span > 0) ||
         !(shot.subjectWidth > 0)
       )
@@ -481,12 +485,72 @@ export async function compile(dir, lang, guide) {
         ),
         { code: 'GUIDE_DURATION', location: src.id }
       );
+    for (const layer of layers) {
+      const begin = events[layer.show] ?? 0;
+      const stop = events[layer.hide] ?? body;
+      let prior = begin;
+      for (const pose of layer.poses ?? []) {
+        if (pose.within === undefined) continue;
+        const f = begin + Math.floor((stop - begin) * pose.within);
+        if (
+          !Number.isFinite(pose.within) ||
+          pose.within <= 0 ||
+          pose.within >= 1 ||
+          f <= prior ||
+          f >= stop
+        )
+          throw Object.assign(
+            Error('Pose phase needs a distinct frame inside its active shot'),
+            { code: 'POSE_TIMING', location: layer.id }
+          );
+        pose.frame = f;
+        prior = f;
+      }
+    }
+    const nextSource = b.pages[i + 1];
+    let arrival;
+    if (b.binding === 'atlas' && nextSource) {
+      const nextEvents = { ...nextSource.events, ...edition[i + 1].events };
+      const layers = (nextSource.layers ?? [])
+        .filter(
+          (layer) =>
+            (!layer.show || nextEvents[layer.show] === 0) &&
+            (!layer.hide || nextEvents[layer.hide] > 0)
+        )
+        .map((layer) => {
+          const pose = layer.poses?.findLast(
+            (p) => (p.event ? nextEvents[p.event] : p.frame) === 0
+          );
+          return {
+            ...layer,
+            file: pose?.file ?? layer.file,
+            poses: [],
+            mouths: []
+          };
+        });
+      arrival = {
+        ...nextSource,
+        layers,
+        events: nextEvents,
+        cues: [],
+        spreadIndex: i + 1,
+        spreadCount: b.pages.length,
+        body: 60,
+        turn: 0,
+        title:
+          typeof nextSource.title === 'string'
+            ? nextSource.title
+            : (nextSource.title?.[lang] ?? nextSource.id),
+        nextPrint: null
+      };
+    }
     const page = {
       ...src,
       spreadIndex: i,
       spreadCount: b.pages.length,
       nextPrint: b.pages[i + 1]
         ? {
+            ...(arrival ? { arrival } : {}),
             floor: b.pages[i + 1].set?.floor,
             verso: b.pages[i + 1].set?.verso,
             palette: b.pages[i + 1].palette ?? 'lagoon'
@@ -509,6 +573,7 @@ export async function compile(dir, lang, guide) {
   }
   return {
     kind: 'book',
+    binding: b.binding,
     title: b.title,
     ratio: b.ratio ?? '16:9',
     lang,

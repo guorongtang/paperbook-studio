@@ -205,6 +205,7 @@ export async function createBook(out, opts) {
         editions: { [lang]: pages }
       };
       if (opts.layout !== 'bare') {
+        b.binding = 'atlas';
         const board = opts.storyboard
           ? readBoard(await readJSON(opts.storyboard), pages)
           : undefined;
@@ -219,7 +220,8 @@ export async function createBook(out, opts) {
             b.pages[0].id,
             priorCast,
             board?.[i].environment?.trim(),
-            board?.[i].backdrop
+            board?.[i].backdrop,
+            board?.[i].scenery
           );
           priorCast =
             staged.visualBeats.findLast((b) => b.view !== 'detail')?.file ??
