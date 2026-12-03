@@ -1,6 +1,6 @@
 // A generated cutout may arrive as opaque JPEG on the requested magenta
 // backing. Only an identifiable, uniform key at its perimeter is removable.
-export function cutoutMatte(sample, width, height) {
+export function cutoutMatte(sample, width, height, skyline = false) {
   let clear = 0,
     printed = 0;
   let border = 0;
@@ -21,7 +21,10 @@ export function cutoutMatte(sample, width, height) {
   const enough = Math.max(3, Math.round(width * height * 0.001));
   if (clear >= enough && printed >= enough) return { mode: 'alpha' };
   const keyed = magenta.length >= green.length ? magenta : green;
-  if (keyed.length < border * 0.52) return null;
+  // A panorama is deliberately full bleed on the bottom and sides.
+  const keyedSky =
+    skyline && keyed.filter((i) => i < 4 * width).length >= width * 0.9;
+  if (keyed.length < border * 0.52 && !keyedSky) return null;
   const key = [0, 1, 2].map((channel) => {
     const values = keyed.map((i) => sample[i + channel]).sort((a, b) => a - b);
     return values[Math.floor(values.length / 2)];

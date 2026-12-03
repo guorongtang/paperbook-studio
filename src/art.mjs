@@ -20,6 +20,8 @@ const paperStyle =
   'Hand-cut illustrated paper, inked contours, matte pigment and fine paper grain.';
 const legacyPagePrompt =
   /^Hand-cut illustrated paper for a real hinged pop-up book, inked contours, printed matte pigment and fine paper grain\. Match the paper style and keep recurring subjects consistent with supplied references\. Page context: [^\n]*\n/;
+const skylineBacking =
+  'For delivery, fill the empty sky above the cut edge with flat vivid magenta (#ff00ff), all the way to the top corners. Run the printed scenery flush to the lower and side edges.';
 const backingDirection =
   'Delivery backing for this generation: paint the silhouette on one solid vivid magenta (#ff00ff) key field extending to every edge. The importer creates transparency from this field. Use this reserved colour only outside the piece and in openings. Keep the field untextured and shadowless.';
 
@@ -169,7 +171,10 @@ export async function artNext(dir, book, allReady = false) {
       prompt,
       basePrompt +
         direction +
-        (cutoutRole(asset.role) ? '\n' + backingDirection : '')
+        (cutoutRole(asset.role)
+          ? '\n' +
+            (asset.role === 'backdrop' ? skylineBacking : backingDirection)
+          : '')
     );
     const references = plate ? book.sceneryReferences : book.artReferences;
     const refs = [
@@ -234,7 +239,7 @@ export async function artImport(dir, book, file, source, cloudId) {
       'rawvideo',
       '-'
     ]);
-    matte = cutoutMatte(sample, 96, 96);
+    matte = cutoutMatte(sample, 96, 96, spec.role === 'backdrop');
     if (!matte)
       throw Object.assign(
         Error(

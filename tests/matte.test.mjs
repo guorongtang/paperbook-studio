@@ -115,6 +115,9 @@ test('green key removes contaminated edges and respects interior paint; printed 
   const [r, g, b] = px(image, 5, 16);
   assert.ok(g <= Math.max(r, b) + 4);
   assert.deepEqual(px(image, 16, 16), [52, 130, 61, 255]);
+  const panorama = raster((x, y) => (y < 4 ? [255, 0, 255] : [110, 91, 52]));
+  assert.equal(cutoutMatte(panorama, size, size), null);
+  assert.equal(cutoutMatte(panorama, size, size, true).mode, 'magenta');
   const checker = raster((x, y) =>
     ((x >> 2) + (y >> 2)) % 2 ? [224, 224, 224] : [255, 255, 255]
   );
