@@ -174,3 +174,78 @@ test(
     );
   }
 );
+
+test(
+  'a requested push enlarges the same registered print in the rendered shot',
+  { skip: !process.env.PAPERBOOK_RENDER_TEST },
+  async (t) => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'atlas-push-'));
+    t.after(() => fs.rm(dir, { recursive: true, force: true }));
+    await fs.writeFile(
+      path.join(dir, 'actor.svg'),
+      '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><ellipse cx="80" cy="85" rx="38" ry="66" fill="#f00000"/></svg>'
+    );
+    const page = {
+      id: 'p',
+      title: '',
+      events: { approach: 40 },
+      set: { label: false },
+      layers: [{ id: 'star', file: 'actor.svg', height: 1.8 }],
+      shots: [
+        {
+          subject: 'star',
+          event: 'approach',
+          span: 3.5,
+          subjectWidth: 2,
+          move: { kind: 'push', to: { scale: 0.65 } }
+        }
+      ]
+    };
+    const book = {
+      kind: 'book',
+      version: 1,
+      fps: 30,
+      binding: 'atlas',
+      pages: [page],
+      editions: { en: [{ page: 'p', minFrames: 110, cues: [] }] }
+    };
+    await fs.writeFile(path.join(dir, 'book.json'), JSON.stringify(book));
+    const s = await renderSession(dir, await compile(dir, 'en'), 320);
+    try {
+      const area = async (f) => {
+        const file = path.join(dir, f + '.png');
+        await s.still(f, file);
+        const pixels = await run('ffmpeg', [
+          '-v',
+          'error',
+          '-i',
+          file,
+          '-f',
+          'rawvideo',
+          '-pix_fmt',
+          'rgb24',
+          '-'
+        ]);
+        let red = 0;
+        for (let i = 0; i < pixels.length; i += 3)
+          if (
+            pixels[i] > 80 &&
+            pixels[i] > pixels[i + 1] * 1.8 &&
+            pixels[i] > pixels[i + 2] * 1.8
+          )
+            red++;
+        return red;
+      };
+      const first = await area(40),
+        last = await area(109);
+      assert.ok(
+        first > 200 && last > 1.7 * first,
+        'Expected the same red subject to fill more of the picture: ' +
+          [first, last]
+      );
+      assert.equal(await area(40), first);
+    } finally {
+      await s.close();
+    }
+  }
+);
