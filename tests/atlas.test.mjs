@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createBook } from '../src/author.mjs';
 import { compile } from '../src/timeline.mjs';
 import { artNext } from '../src/art.mjs';
-import { atlasTurn } from '../stage/turn.js';
+import { atlasTurn, atlasSceneryRise } from '../stage/turn.js';
 import { shotOffset, validMove } from '../stage/shot.js';
 import { renderSession } from '../src/browser.mjs';
 import { run } from '../src/io.mjs';
@@ -30,6 +30,11 @@ test('fold cast then scenery, turn, open scenery then raise the new cast', () =>
     if (pose.sweep > 0) assert.equal(pose.set + pose.cast, 0);
     if (i > 100 && pose.set < 1) assert.equal(pose.cast, 0);
     if (i < 26 && pose.cast > 0) assert.equal(pose.set, 1);
+  }
+  assert.ok(atlasSceneryRise(0.45, -2.6) > atlasSceneryRise(0.45, 1.8));
+  for (const z of [-2.6, 0, 1.8]) {
+    assert.equal(atlasSceneryRise(0, z), 0);
+    assert.equal(atlasSceneryRise(1, z), 1);
   }
   assert.equal(atlasTurn(page, 163).sweep, 1);
   assert.equal(atlasTurn({ ...page, spreadIndex: 1 }, 163).sweep, 0);

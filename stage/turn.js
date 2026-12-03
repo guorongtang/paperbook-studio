@@ -59,3 +59,10 @@ export function atlasStack(index, count) {
   const progress = count > 1 ? index / (count - 1) : 0.5;
   return { left: 0.04 + 0.72 * progress, right: 0.76 - 0.72 * progress };
 }
+
+// A rear hinge clears the page before the middle and foreground tiers open.
+// Playing the same curve backwards nests those tiers in reverse order.
+export function atlasSceneryRise(deployment, z) {
+  const delay = 0.36 * clamp01((z + 2.78) / 5.6);
+  return smooth((deployment - delay) / (1 - delay));
+}

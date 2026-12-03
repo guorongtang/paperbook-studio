@@ -8,7 +8,13 @@ import {
   hingeY,
   leafWidth
 } from './binding.js';
-import { smooth as ease, turnPose, atlasTurn, atlasStack } from './turn.js';
+import {
+  smooth as ease,
+  turnPose,
+  atlasTurn,
+  atlasStack,
+  atlasSceneryRise
+} from './turn.js';
 import { shotOffset } from './shot.js';
 import {
   paperLights,
@@ -409,7 +415,8 @@ async function buildStage(page) {
 }
 function poseMounts(s, p, j, cast, fold) {
   for (const m of s.mounts) {
-    const rise = m.userData.actor ? cast : fold;
+    const scenery = atlas ? atlasSceneryRise(fold, m.position.z) : fold;
+    const rise = m.userData.actor ? cast : scenery;
     m.rotation.x = (m.position.z < 0 ? 1 : -1) * (1 - rise) * Math.PI * 0.495;
     m.visible = atlas || rise > 0.012;
   }
