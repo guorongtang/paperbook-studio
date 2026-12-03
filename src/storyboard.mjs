@@ -52,7 +52,7 @@ function actionSequence(line) {
       contact:
         'A foot finds the next foothold while the weight is still on the lower foot.',
       result:
-        'The body transfers weight to the higher foot against the same fixed support.',
+        'Plant the leading foot one foothold higher and raise the hips and head toward it. Keep the support and the other characters registered so the gain in height is visible.',
       move: { kind: 'track', to: { y: 0.15 } }
     };
   if (/跑|跨过|跃过|\b(run|runs|running|leaps?)\b/iu.test(line))

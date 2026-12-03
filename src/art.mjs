@@ -108,7 +108,7 @@ export function stagePage(
         beat.at +
           '\n' +
           phase.draw +
-          '\nEdit the reference as a single complete pose. Match canvas size, fixed props, feet registration, costume, scale and camera. Keep the subject and everything it touches in frame.',
+          '\nEdit the reference as a single complete pose. Register the canvas, stationary scenery, supports, costume, scale and camera to the reference. Draw the changed grip, foot placement and weight exactly as directed. The new pose must read against a fixed reference point. Keep all interacting subjects and their contact points in frame.',
         '1:1',
         asset.file
       );
